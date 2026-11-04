@@ -558,6 +558,8 @@ if __name__ == "__main__":
     a = ap.parse_args()
     if a.confirm: a.recheck = True
     path = config.workbook(a.out)
+    if not a.dry_run and (path.parent / f"~${path.name}").exists():  # Excel's lock file: a save there would undo this
+        sys.exit(f"{path.name} is open in Excel: save and close it first, then run again.")
     if a.decision and not journal.enabled(path):
         sys.exit(f"{path.name} has no journal columns, so there is no Decision to set. Add them first: "
                  f"journal.py init \"{path}\", then run again.")
