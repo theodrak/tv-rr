@@ -218,7 +218,10 @@ def trade_line(t):
             + (f" · MFE {t['MFE pts']:.1f}" if t.get("MFE pts") is not None else ""))
 
 
-FACTS = ("Risk", "5m ATR", "1/2 stop", "1R", "1.5R", "MAE", "MFE", "Decision", "Grade", "TV chart")
+FACTS = ("Risk", "5m ATR", "1/2 stop", "1R", "1.5R", "2R", "MAE", "MFE", "Decision", "Grade", "TV chart")
+# the stats panel's target buttons: each trade's what-if result at that target (enrich.py's TP <x>R columns)
+STAT_TARGETS = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2)
+tkey = lambda x: "t" + f"{x:g}".replace(".", "")  # data-t025 for 0.25R
 NOTES = ("Filter notes", "Grade notes", "General notes")
 RESULT_MARK = {"Win": "✅ Win", "Loss": "❌ Loss", "BE": "⚪ BE"}
 # Outcome → (CSS class, heading mark, sidebar word, colour). BE: the stop had been moved to the entry and price came back to it
@@ -253,7 +256,7 @@ def facts(t, links):
     txt = lambda k: "–" if t.get(k) in (None, "") else str(t[k])
     url = links.get(t.get("Drawing id"))
     top = [("Risk", rtxt, None), ("5m ATR", num("ATR 5m"), None), ("1/2 stop", txt("1/2 stop"), None), ("1R", txt("TP 1R"), None),
-           ("1.5R", txt("TP 1.5R"), None), ("MAE", num("MAE pts"), None), ("MFE", num("MFE pts"), None),
+           ("1.5R", txt("TP 1.5R"), None), ("2R", txt("TP 2R"), None), ("MAE", num("MAE pts"), None), ("MFE", num("MFE pts"), None),
            ("Decision", txt("Decision"), None), ("Grade", txt("Grade"), None), ("TV chart", "open" if url else "–", url)]
     return top, [(n, txt(n)) for n in NOTES]
 
@@ -342,13 +345,15 @@ def write_html(path, label, wbp, made, groups=(), extra_facts=(), ranges=()):
     first, last = made[0][0]["Entry time"], made[-1][0]["Entry time"]
     rel = lambda p: os.path.relpath(p, path.parent).replace(os.sep, "/")
     syms = len({t["Symbol"] for t, _ in made}) > 1
+    targets = [x for x in STAT_TARGETS if any(t.get(f"TP {x:g}R") for t, _ in made)]  # what the log has
     dec = lambda t: str(t.get("Decision") or "Taken")
     grade = lambda t: str(t.get("Grade") or "Ungraded")
     num = lambda v: "" if v is None else f"{v}"
     attrs = lambda t: (f'data-res="{res_of(t)[0]}" data-dec="{h.escape(dec(t))}" data-grade="{h.escape(grade(t))}" '
                        f'data-r="{num(t.get("Result R"))}" data-mae="{num(t.get("MAE pts"))}" data-mfe="{num(t.get("MFE pts"))}" '
                        f'data-dir="{h.escape(t["Direction"])}" data-day="{shown_time(t):%Y-%m-%d}"' + "".join(f' data-{k}="{h.escape(str(f(t)))}"' for _, k, f, _ in groups)
-                       + "".join(f' data-{k}="{"" if f(t) is None else f(t)}"' for _, k, f in ranges))
+                       + "".join(f' data-{k}="{"" if f(t) is None else f(t)}"' for _, k, f in ranges)
+                       + "".join(f' data-{tkey(x)}="{h.escape(str(t.get(f"TP {x:g}R") or ""))}"' for x in targets))
     side = "".join(
         f'<a href="#{anchor(t)}" class="{res_of(t)[0]}" {attrs(t)}>'
         f'<b>{shown_time(t):%a} {shown_time(t).day} {shown_time(t):%b %H:%M}</b>'
@@ -421,6 +426,8 @@ header.top h1{font-size:24px} header.top .sub{margin:0 0 8px;font-size:13px}
 .stats table{border-collapse:collapse;margin:0;white-space:nowrap;font-size:12.5px} .stats th,.stats td{border:0;padding:1px 6px;text-align:right}
 .stats tr:first-child th{font-size:10.5px;color:#888;font-weight:400} .stats th:first-child{text-align:left;color:#555;font-weight:600}
 .stats tr:nth-child(2){font-weight:700}
+.tsel{margin-top:6px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;font-size:11px} .tsel span{color:#888;margin-right:4px}
+.tsel button{font-size:11px;padding:1px 6px;border:1px solid #ccc;border-radius:3px;background:#fff;cursor:pointer} .tsel button.on{background:#1565c0;color:#fff;border-color:#1565c0}
 h1{margin:0 0 4px} .sub{color:#666} table{border-collapse:collapse;margin:16px 0} td,th{border:1px solid #ddd;padding:4px 12px;text-align:center}
 section{border-top:1px solid #eee;padding:16px 0;scroll-margin-top:calc(var(--hh, 150px) + 8px)} h2{font-size:17px;margin:0} .tp{color:#2e7d32} .sl{color:#c62828} .be{color:#616161}
 img{width:100%;height:auto;margin:6px 0;border:1px solid #eee}
@@ -457,8 +464,11 @@ const obs=new IntersectionObserver(es=>{const v=es.filter(e=>e.isIntersecting).s
 document.querySelectorAll('main section').forEach(s=>obs.observe(s));
 const sel={res:new Set(),dec:new Set(),grade:new Set()""" + "".join(f",{k}:new Set()" for _, k, _, _ in groups) + """}, secs=[...document.querySelectorAll('main section')];
 const hasBE=secs.some(s=>s.dataset.res==='be');
-function row(name,list){const n=list.length,w=list.filter(s=>s.dataset.res==='tp').length,l=list.filter(s=>s.dataset.res==='sl').length,num=k=>list.map(s=>parseFloat(s.dataset[k])).filter(x=>!isNaN(x)),
-  avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'–',r=num('r').reduce((x,y)=>x+y,0);
+let tgt='';  // '' = the logged result; else a what-if target in R (the Target buttons)
+function row(name,list){const k=tgt?'t'+tgt.replace('.',''):'',n=list.length,
+  w=list.filter(s=>k?s.dataset[k]==='Win':s.dataset.res==='tp').length,l=list.filter(s=>k?s.dataset[k]==='Loss':s.dataset.res==='sl').length,
+  num=k=>list.map(s=>parseFloat(s.dataset[k])).filter(x=>!isNaN(x)),
+  avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'–',r=k?w*parseFloat(tgt)-l:num('r').reduce((x,y)=>x+y,0);
   return `<tr><th>${name}</th><td>${n}</td><td class="tp">${w}</td><td class="sl">${l}</td>${hasBE?`<td class="be">${n-w-l}</td>`:''}<td>${n?Math.round(100*w/n)+'%':'–'}</td>`
     +`<td class="${r>=0?'tp':'sl'}">${n?(r>=0?'+':'')+r.toFixed(1)+'R':'–'}</td><td>${avg(num('mae'))}</td><td>${avg(num('mfe'))}</td></tr>`}
 function stats(list){return '<table><tr><th></th><th>Trades</th><th>Won</th><th>Lost</th>'+(hasBE?'<th>BE</th>':'')+'<th>Win %</th><th>Net R</th><th>MAE</th><th>MFE</th></tr>'
@@ -476,6 +486,9 @@ function apply(){const ok=e=>Object.entries(sel).every(([g,set])=>set.size===0||
   const shown=secs.filter(s=>{const v=ok(s);s.style.display=v?'':'none';return v});
   document.getElementById('shown').textContent=shown.length;document.getElementById('fstats').innerHTML=stats(shown)}
 document.getElementById('ostats').innerHTML=stats(secs);
+document.querySelectorAll('.tsel button').forEach(b=>b.onclick=()=>{tgt=b.dataset.t;
+  document.querySelectorAll('.tsel button').forEach(x=>x.classList.toggle('on',x===b));
+  document.getElementById('ostats').innerHTML=stats(secs);apply()});
 document.querySelectorAll('header .grp button').forEach(b=>b.onclick=()=>{const s=sel[b.dataset.g],v=b.dataset.v;
   if(s.has(v))s.delete(v);else s.add(v);b.classList.toggle('on',s.has(v));apply()});
 rngs.forEach(r=>r.querySelectorAll('input').forEach(i=>i.oninput=apply)); dfrom.oninput=dto.oninput=apply;
@@ -539,7 +552,8 @@ document.addEventListener('keydown',e=>{
 <title>{h.escape(label)} — trade gallery</title><style>{css}</style></head><body>
 <nav><h3><span id="shown">{len(made)}</span> of {len(made)} trades</h3><button id="order" title="Reverse the list">Newest first ⇅</button>{side}</nav>
 <main><header class="top"><h1>{h.escape(label)} — trade gallery</h1><p class="sub">{len(made)} trades · {first.day} {first:%b %Y} → {last.day} {last:%b %Y} · times {h.escape(config.tz_name())} · from {h.escape(wbp.name)}</p>
-<div class="bar"><div class="blk"><div class="bt">All trades</div><div class="stats" id="ostats"></div></div>
+<div class="bar"><div class="blk"><div class="bt">All trades</div><div class="stats" id="ostats"></div>
+{('<div class="tsel"><span>Target</span><button data-t="" class="on">As logged</button>' + "".join(f'<button data-t="{x:g}">{x:g}R</button>' for x in targets) + '</div>') if targets else ""}</div>
 <div class="blk filters"><div class="bt">Filters <button id="clear">Clear</button></div><div class="grps">
 {group("Outcome", "res", [(c, w, n) for c, w, n in ((c, w, sum(res_of(t)[0] == c for t, _ in made)) for c, _, w, _ in OUTCOMES.values()) if n or c != "be"])}
 {group("Decision", "dec", values(dec))}{group("Grade", "grade", values(grade))}

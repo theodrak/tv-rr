@@ -40,7 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config, indicators, journal, prices  # noqa: E402
 from extract import HEADERS, UTC, bars_for, candle_path, legacy_name  # noqa: E402
 
-TARGETS = [0.5, 0.75, 1, 1.5, 2, 2.5]
+TARGETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5]
 BE_AT = 0.55
 ATR_COLS = ["ATR 5m", "ATR 15m", "ATR 4h", "ATR D"]
 ATR_RR = [(1, 1), (1, 1.5), (1, 2), (1.5, 1.5)]
