@@ -91,7 +91,9 @@ def main(default_workbook=None):
     head = [c.value for c in ws[1]]
     rows = [dict(zip(head, r)) for r in ws.iter_rows(min_row=2, values_only=True)]
     src = clipboard_sources()
-    pos = [s for s in src if "RiskReward" in s["type"]]; drawn = [s for s in src if "RiskReward" not in s["type"]]
+    from extract import MARK_TITLE  # the trades' own labels (to_tradingview.py --mark, vwap_to_tv.py): not reference drawings
+    pos = [s for s in src if "RiskReward" in s["type"]]
+    drawn = [s for s in src if "RiskReward" not in s["type"] and not MARK_TITLE.match(s["state"].get("title") or "")]
     if not pos: sys.exit("No Long/Short Position on the clipboard: copy the trades' positions with their drawings.")
     trades = []
     for p in pos:
