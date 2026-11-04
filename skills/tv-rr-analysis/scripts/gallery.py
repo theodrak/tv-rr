@@ -261,7 +261,11 @@ def facts(t, links):
     top = [("Risk", rtxt, None), ("5m ATR", num("ATR 5m"), None), ("1/2 stop", txt("1/2 stop"), None), ("1R", txt("TP 1R"), None),
            ("1.5R", txt("TP 1.5R"), None), ("2R", txt("TP 2R"), None), ("MAE", num("MAE pts"), None), ("MFE", num("MFE pts"), None),
            ("Decision", txt("Decision"), None), ("Grade", txt("Grade"), None), ("TV chart", "open" if url else "–", url)]
-    return top, [(n, txt(n)) for n in NOTES]
+    notes = [(n, txt(n)) for n in NOTES]
+    # Filter notes: the filter reasons (Filter 1-3), one per line, then the note itself, whichever are filled in
+    lines = [str(t[c]).strip() for c in ("Filter 1", "Filter 2", "Filter 3", "Filter notes") if str(t.get(c) or "").strip()]
+    notes[0] = ("Filter notes", "\n".join(lines) or "–")
+    return top, notes
 
 
 def chart_title(fill, label, outcome=None):
@@ -400,7 +404,7 @@ def write_html(path, label, wbp, made, groups=(), extra_facts=(), ranges=(), gri
             if u: cells.append('<td><a href="%s" target="_blank">%s</a></td>' % (h.escape(u), h.escape(v)))
             else: cells.append('<td class="%s">%s</td>' % ({"Win": "rw", "Loss": "rl", "BE": "rb"}.get(v, ""), h.escape(v)))
         heads = "".join("<th>%s</th>" % h.escape(n) for n in FACTS[:at] + tuple(n for n, _ in extra_facts) + FACTS[at:])
-        note = "".join('<div><b>%s</b> %s</div>' % (h.escape(n), h.escape(v)) for n, v in notes)
+        note = "".join('<div><b>%s</b> %s</div>' % (h.escape(n), h.escape(v).replace("\n", "<br>")) for n, v in notes)
         return ('<div class="scroll"><table class="facts"><tr>%s</tr><tr>%s</tr></table></div><div class="notes">%s</div>'
                 % (heads, "".join(cells), note))
 
@@ -650,7 +654,7 @@ def write_note(note, label, wbp, made, style):
               + (f" · MAE {t['MAE pts']:.1f}" if t.get("MAE pts") is not None else "") + (f" · MFE {t['MFE pts']:.1f}" if t.get("MFE pts") is not None else ""), "",
               "| " + " | ".join(FACTS) + " |", "|" + "---|" * len(FACTS),
               "| " + " | ".join(f"[{v}]({u})" if u else cell(RESULT_MARK.get(v, v)) for _, v, u in facts(t, links)[0]) + " |", "",
-              *[f"**{n}:** {cell(v)}  " for n, v in facts(t, links)[1]], "",
+              *[f"**{n}:** {'<br>'.join(cell(x) for x in v.split(chr(10)))}  " for n, v in facts(t, links)[1]], "",
               link(p1, note.parent, style), "", link(p2, note.parent, style), ""]
     note.parent.mkdir(parents=True, exist_ok=True); note.write_text("\n".join(L))
 
