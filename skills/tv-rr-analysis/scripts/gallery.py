@@ -487,7 +487,7 @@ function apply(){const ok=e=>Object.entries(sel).every(([g,set])=>set.size===0||
   document.getElementById('shown').textContent=shown.length;document.getElementById('fstats').innerHTML=stats(shown)}
 document.getElementById('ostats').innerHTML=stats(secs);
 document.querySelectorAll('.tsel button').forEach(b=>b.onclick=()=>{tgt=b.dataset.t;
-  document.querySelectorAll('.tsel button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.tsel button').forEach(x=>x.classList.toggle('on',x.dataset.t===b.dataset.t));
   document.getElementById('ostats').innerHTML=stats(secs);apply()});
 document.querySelectorAll('header .grp button').forEach(b=>b.onclick=()=>{const s=sel[b.dataset.g],v=b.dataset.v;
   if(s.has(v))s.delete(v);else s.add(v);b.classList.toggle('on',s.has(v));apply()});
@@ -548,12 +548,14 @@ document.addEventListener('keydown',e=>{
   const id=to.hash.slice(1), sec=document.getElementById(id);
   holdMark=Date.now()+400; history.replaceState(null,'','#'+id); sec.scrollIntoView({behavior:'instant',block:'start'}); mark(id)});
 """
+    # the Target buttons, under both stats panels (one choice, kept in step)
+    tsel = ('<div class="tsel"><span>Target</span><button data-t="" class="on">As logged</button>'
+            + "".join(f'<button data-t="{x:g}">{x:g}R</button>' for x in targets) + '</div>') if targets else ""
     path.write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{h.escape(label)} — trade gallery</title><style>{css}</style></head><body>
 <nav><h3><span id="shown">{len(made)}</span> of {len(made)} trades</h3><button id="order" title="Reverse the list">Newest first ⇅</button>{side}</nav>
 <main><header class="top"><h1>{h.escape(label)} — trade gallery</h1><p class="sub">{len(made)} trades · {first.day} {first:%b %Y} → {last.day} {last:%b %Y} · times {h.escape(config.tz_name())} · from {h.escape(wbp.name)}</p>
-<div class="bar"><div class="blk"><div class="bt">All trades</div><div class="stats" id="ostats"></div>
-{('<div class="tsel"><span>Target</span><button data-t="" class="on">As logged</button>' + "".join(f'<button data-t="{x:g}">{x:g}R</button>' for x in targets) + '</div>') if targets else ""}</div>
+<div class="bar"><div class="blk"><div class="bt">All trades</div><div class="stats" id="ostats"></div>{tsel}</div>
 <div class="blk filters"><div class="bt">Filters <button id="clear">Clear</button></div><div class="grps">
 {group("Outcome", "res", [(c, w, n) for c, w, n in ((c, w, sum(res_of(t)[0] == c for t, _ in made)) for c, _, w, _ in OUTCOMES.values()) if n or c != "be"])}
 {group("Decision", "dec", values(dec))}{group("Grade", "grade", values(grade))}
@@ -561,7 +563,7 @@ document.addEventListener('keydown',e=>{
 {"".join(range_box(*r) for r in ranges)}
 <div class="grp"><div class="gt">Dates</div><div class="btns rng drng">from <input id="dfrom" type="date" min="{first:%Y-%m-%d}" max="{last:%Y-%m-%d}"> to <input id="dto" type="date" min="{first:%Y-%m-%d}" max="{last:%Y-%m-%d}"></div></div>
 <div class="grp"><div class="gt">Images</div><div class="btns"><button data-img="ent">Entry only</button><button data-img="fol">Exit only</button><button data-img="both" class="on">Both</button></div></div></div></div>
-<div class="blk"><div class="bt">Filtered</div><div class="stats" id="fstats"></div></div></div></header>
+<div class="blk"><div class="bt">Filtered</div><div class="stats" id="fstats"></div>{tsel}</div></div></header>
 <p>Each trade has two charts: at entry (only what was visible at the fill) and the follow-through. Pick a trade on the left; click a chart to enlarge it, use ← → to step through the charts shown, and close it with the red cross, a click outside it, a double-click or Escape.</p>
 {body}</main><div id="lb" role="dialog" aria-modal="true" aria-label="Chart"><button id="lbx" aria-label="Close">&#x2715;</button>
 <button class="lbnav" id="lbprev" aria-label="Previous chart">&#x2039;</button><img id="lbimg" alt=""><button class="lbnav" id="lbnext" aria-label="Next chart">&#x203A;</button>
