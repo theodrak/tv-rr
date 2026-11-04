@@ -145,7 +145,7 @@ def draw_pair(r, label, tag, images_dir, elements, refs=None):
     ov["kernel"][-1] = ov["kernel"][-2] if len(ov["kernel"]) > 1 else None  # the line is only known at a candle's close
     ov["vwap"][-1] = ov["vwap"][-2] if len(ov["vwap"]) > 1 else None
     p1 = draw(sym, m, win_bars, ov, images_dir / f"{prices.safe(sym)} {label} {tag} entry.png", elements, lv,
-              extra=lambda ax, ymin, ymax: (draw_refs(ax, ts, start, len(win_bars), refs, ymin, ymax, sec),
+              extra=lambda ax, ymin, ymax: (draw_refs(ax, ts, start, len(win_bars), refs, ymin, ymax, sec, right=2),
                                             rr(ax, len(win_bars) - 1.5, len(win_bars) + 0.5, len(win_bars)),
                                             ax.text(len(win_bars) - 1, ymax - 0.11 * (ymax - ymin), "entry candle as\nit stood at the fill",
                                                     ha="center", va="top", fontsize=10, color="#6a1b9a", zorder=12)),

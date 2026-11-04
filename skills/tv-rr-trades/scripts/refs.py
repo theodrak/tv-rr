@@ -145,14 +145,16 @@ def _rgba(c, default=(0.13, 0.13, 0.13, 1.0)):
 DASH = {0: "-", 1: (0, (1, 2)), 2: (0, (4, 3)), 3: (0, (6, 4))}
 
 
-def draw(ax, ts, first, n, refs, ymin, ymax, sec):
+def draw(ax, ts, first, n, refs, ymin, ymax, sec, right=0.0):
     """Draw a trade's stored drawings on a chart whose candle k (x = k) is bar first + k of the bar times ts (epoch
-    seconds, each bar sec long), n candles shown. Placed by their candle times and clipped to the candles shown, in
-    their TradingView colours, line styles and label positions."""
+    seconds, each bar sec long), n candles shown. Placed by their candle times and clipped to the candles shown (plus
+    `right` candles of the empty space after the last one: on a chart that stops at the entry, a drawing that runs on
+    past it ends a little after the entry candle instead of on it), in their TradingView colours, line styles and label
+    positions."""
     import bisect
     from matplotlib.patches import Rectangle
     if not refs: return
-    lo, hi = -0.5, n - 0.5
+    lo, hi = -0.5, n - 0.5 + right
 
     def x(t):
         k = bisect.bisect_right(ts, t) - 1
