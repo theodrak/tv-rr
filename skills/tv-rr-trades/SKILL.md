@@ -98,6 +98,20 @@ TradingView chart with ⌘V. Use when the user asks to put trades back on a char
 Tell the user how many drawings are on the clipboard, list their names, and say to click a chart of that symbol and
 press ⌘V; they appear at their own dates, so they may need to scroll to them.
 
+## Reference drawings (`refs.py`, Chart Refs sheet)
+
+`uv run -q --with openpyxl python scripts/refs.py [--workbook PATH] [--dry-run] [--clear]`
+
+The user copies one or more trades' Long/Short Positions **together with** drawings that go with them (a box, trendline,
+fib retracement, horizontal line or ray). Each position is matched to its row by the "id X" in its name, else its own
+drawing id, else symbol + direction + fill/entry time (NO UNIQUE MATCH → stop and say so). **Every** other drawing on
+the clipboard is stored on **every** trade copied with it (the same elements usually apply to a few trades), on the
+**Chart Refs** sheet: trade id, trade, kind, both points in local time, and the drawing's JSON. Re-copying a trade
+replaces its drawings; `--clear` removes them. Check the workbook isn't open in Excel first, run `--dry-run` and show
+what goes on which trade, then run it for real. The rebuild keeps the sheet (it keeps any sheet it doesn't make
+itself), and the gallery draws the drawings on the trade's charts in their TradingView colours, line styles and label
+positions.
+
 ## TV chart column
 
 **TV chart** (column 5, next to the gallery's **Chart** link) holds the user's own TradingView chart link for each trade.

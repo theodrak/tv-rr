@@ -58,6 +58,8 @@ uv run -q --with openpyxl --with matplotlib python scripts/gallery.py [--file WO
 Two charts per closed trade, both with the risk/reward tool drawn on:
 - **at entry:** only what was visible at the fill. With 1m data, the entry candle is rebuilt up to the fill minute;
 - **follow-through:** to the exit, plus a little after.
+Drawings stored with a trade on the workbook's **Chart Refs** sheet (tv-rr-trades `refs.py`: boxes, trendlines, fibs,
+horizontal lines) are drawn on both charts.
 
 It also writes the gallery in the formats set by `gallery.format` (or `--format`):
 - **`html`:** one page that opens in any browser. A sidebar lists every trade (date, time, win or loss, direction, plus the symbol in a mixed log), with All / Wins / Losses filters. Clicking a trade scrolls to it, the sidebar highlights the trade in view as you scroll, and charts open full size when clicked. Recommend it to anyone who doesn't use Obsidian.
