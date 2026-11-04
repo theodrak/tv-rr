@@ -407,7 +407,7 @@ def write_html(path, label, wbp, made, groups=(), extra_facts=(), ranges=(), gri
             if u: cells.append('<td><a href="%s" target="_blank">%s</a></td>' % (h.escape(u), h.escape(v)))
             else: cells.append('<td class="%s">%s</td>' % ({"Win": "rw", "Loss": "rl", "BE": "rb"}.get(v, ""), h.escape(v)))
         heads = "".join("<th>%s</th>" % h.escape(n) for n in FACTS[:at] + tuple(n for n, _ in extra_facts) + FACTS[at:])
-        note = "".join('<div><b>%s</b> %s</div>' % (h.escape(n), h.escape(v).replace("\n", "<br>").replace(h.escape(NOTE_MARK), "<b>Notes:</b> ")) for n, v in notes)
+        note = "".join('<div><b>%s</b> %s</div>' % (h.escape(n), h.escape(v).replace("\n", "<br>").replace("<br>" + h.escape(NOTE_MARK), '<span class="nsp"></span><strong>Notes:</strong> ').replace(h.escape(NOTE_MARK), "<strong>Notes:</strong> ")) for n, v in notes)
         return ('<div class="scroll"><table class="facts"><tr>%s</tr><tr>%s</tr></table></div><div class="notes">%s</div>'
                 % (heads, "".join(cells), note))
 
@@ -473,7 +473,7 @@ table.facts{margin:6px 0 8px;font-size:12.5px;width:100%} table.facts th{backgro
 table.facts td{padding:3px 6px} td.rw{background:#e8f5e9;color:#2e7d32;font-weight:600} td.rl{background:#ffebee;color:#c62828;font-weight:600}
 td.rb{background:#fff8e1;color:#a66b00;font-weight:600}
 .scroll{overflow-x:auto} .notes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px;font-size:12.5px;margin:0 0 8px;color:#333}
-.notes b{display:block;font-size:11px;color:#777;text-transform:uppercase;letter-spacing:.03em}
+.notes .nsp{display:block;height:8px} .notes b{display:block;font-size:11px;color:#777;text-transform:uppercase;letter-spacing:.03em}
 @media (max-width:800px){.notes{grid-template-columns:1fr}}
 @media (max-width:800px){#fpanel{position:static;width:auto;border-right:0;border-bottom:1px solid #e5e5e5} body.fclosed main,main{margin-left:0} .bar{flex-direction:column} header.top{position:static} nav{position:static;width:auto;max-height:40vh;border-right:0;border-bottom:1px solid #e5e5e5} main{margin-left:0;padding:16px}}
 """
@@ -657,7 +657,7 @@ def write_note(note, label, wbp, made, style):
               + (f" · MAE {t['MAE pts']:.1f}" if t.get("MAE pts") is not None else "") + (f" · MFE {t['MFE pts']:.1f}" if t.get("MFE pts") is not None else ""), "",
               "| " + " | ".join(FACTS) + " |", "|" + "---|" * len(FACTS),
               "| " + " | ".join(f"[{v}]({u})" if u else cell(RESULT_MARK.get(v, v)) for _, v, u in facts(t, links)[0]) + " |", "",
-              *[f"**{n}:** {'<br>'.join(cell(x) for x in v.split(chr(10)))}  " for n, v in facts(t, links)[1]], "",
+              *[f"**{n}:** {'<br>'.join(cell(x) for x in v.split(chr(10))).replace('<br>' + NOTE_MARK, '<br><br>' + NOTE_MARK)}  " for n, v in facts(t, links)[1]], "",
               link(p1, note.parent, style), "", link(p2, note.parent, style), ""]
     note.parent.mkdir(parents=True, exist_ok=True); note.write_text("\n".join(L))
 
