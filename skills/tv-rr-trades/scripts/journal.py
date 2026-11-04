@@ -227,7 +227,7 @@ def style(ws, cols, n_rows):
     for c in COLS: ws.column_dimensions[L[c]].outline_level = 1  # one group: collapse it with the - above the sheet
 
 
-def auto_confluence(v, levels, max_dist, unit="pts", size=1.0):
+def auto_confluence(v, levels, max_dist, unit="pts", size=1.0, drop=()):
     """levels: {name: price}. Returns (Auto confluence text, updated Confluence 1-3) for one trade row `v`.
     A level counts when it is within max_dist (price units) of the entry, at or behind it (the stop side); a level
     given as (price, "near") is an area and counts within max_dist on either side (shown negative when it is past the
@@ -245,6 +245,11 @@ def auto_confluence(v, levels, max_dist, unit="pts", size=1.0):
         if (abs(d) if near else d) <= max_dist + 1e-9 and (near or d >= 0): found.append((n, d))
     before = {s.split(" (")[0].strip() for s in str(v.get("Auto confluence") or "").split(";") if s.strip()}
     slots = [v.get(c) for c in CONFS]
+    # drop: levels that don't count on this trade (a plugin's rule, e.g. no WEQ early in the week): taken out of the
+    # slots where the script had put them (listed in the old Auto confluence), the rest moving up; one you typed stays
+    gone = [x for x in slots if x in drop and x in before]
+    if gone:
+        slots = [x for x in slots if x not in gone]; slots += [None] * (len(CONFS) - len(slots))
     for n, _ in found:
         if n in slots or n in before or None not in slots: continue
         slots[slots.index(None)] = n
