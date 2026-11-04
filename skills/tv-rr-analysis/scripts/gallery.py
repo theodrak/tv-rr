@@ -225,7 +225,8 @@ FACTS = ("Risk", "5m ATR", "1/2 stop", "1R", "1.5R", "2R", "MAE", "MFE", "Decisi
 # the stats panel's target buttons: each trade's what-if result at that target (enrich.py's TP <x>R columns)
 STAT_TARGETS = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2)
 tkey = lambda x: "t" + f"{x:g}".replace(".", "")  # data-t025 for 0.25R
-NOTES = ("Filter notes", "Grade notes", "General notes")
+NOTES = ("Confluence", "Filter notes", "Grade notes", "General notes")  # the first three side by side; General notes
+# under them, across the full width, only when the trade has one (so the three columns sit the same on every trade)
 NOTE_MARK = "**Notes:** "  # before the filter note in Filter notes: bold in the Obsidian page as it is, <b> in the HTML
 RESULT_MARK = {"Win": "✅ Win", "Loss": "❌ Loss", "BE": "⚪ BE"}
 # Outcome → (CSS class, heading mark, sidebar word, colour). BE: the stop had been moved to the entry and price came back to it
@@ -262,12 +263,16 @@ def facts(t, links):
     top = [("Risk", rtxt, None), ("5m ATR", num("ATR 5m"), None), ("1/2 stop", txt("1/2 stop"), None), ("1R", txt("TP 1R"), None),
            ("1.5R", txt("TP 1.5R"), None), ("2R", txt("TP 2R"), None), ("MAE", num("MAE pts"), None), ("MFE", num("MFE pts"), None),
            ("Decision", txt("Decision"), None), ("Grade", txt("Grade"), None), ("TV chart", "open" if url else "–", url)]
-    notes = [(n, txt(n)) for n in NOTES]
+    notes = [(n, txt(n)) for n in NOTES if n != "Confluence"]
+    # Confluence: Confluence 1-3, numbered, one per line
+    confs = [str(t[c]).strip() for c in ("Confluence 1", "Confluence 2", "Confluence 3") if str(t.get(c) or "").strip()]
+    notes.insert(0, ("Confluence", "\n".join(f"{k}. {x}" for k, x in enumerate(confs, 1)) or "–"))
     # Filter notes: the filter reasons (Filter 1-3), one per line, then the note itself, whichever are filled in
     reasons = [str(t[c]).strip() for c in ("Filter 1", "Filter 2", "Filter 3") if str(t.get(c) or "").strip()]
     lines = [f"{k}. {x}" for k, x in enumerate(reasons, 1)]
     if str(t.get("Filter notes") or "").strip(): lines.append(NOTE_MARK + str(t["Filter notes"]).strip())  # bold "Notes:" on the page
-    notes[0] = ("Filter notes", "\n".join(lines) or "–")
+    notes[1] = ("Filter notes", "\n".join(lines) or "–")
+    if notes[3][1] == "–": notes.pop(3)  # General notes only when there is one
     return top, notes
 
 
@@ -407,7 +412,7 @@ def write_html(path, label, wbp, made, groups=(), extra_facts=(), ranges=(), gri
             if u: cells.append('<td><a href="%s" target="_blank">%s</a></td>' % (h.escape(u), h.escape(v)))
             else: cells.append('<td class="%s">%s</td>' % ({"Win": "rw", "Loss": "rl", "BE": "rb"}.get(v, ""), h.escape(v)))
         heads = "".join("<th>%s</th>" % h.escape(n) for n in FACTS[:at] + tuple(n for n, _ in extra_facts) + FACTS[at:])
-        note = "".join('<div><b>%s</b> %s</div>' % (h.escape(n), h.escape(v).replace("\n", "<br>").replace("<br>" + h.escape(NOTE_MARK), '<span class="nsp"></span><strong>Notes:</strong> ').replace(h.escape(NOTE_MARK), "<strong>Notes:</strong> ")) for n, v in notes)
+        note = "".join('<div%s><b>%s</b> %s</div>' % (' class="wide"' if n == "General notes" else "", h.escape(n), h.escape(v).replace("\n", "<br>").replace("<br>" + h.escape(NOTE_MARK), '<span class="nsp"></span><strong>Notes:</strong> ').replace(h.escape(NOTE_MARK), "<strong>Notes:</strong> ")) for n, v in notes)
         return ('<div class="scroll"><table class="facts"><tr>%s</tr><tr>%s</tr></table></div><div class="notes">%s</div>'
                 % (heads, "".join(cells), note))
 
@@ -473,7 +478,7 @@ table.facts{margin:6px 0 8px;font-size:12.5px;width:100%} table.facts th{backgro
 table.facts td{padding:3px 6px} td.rw{background:#e8f5e9;color:#2e7d32;font-weight:600} td.rl{background:#ffebee;color:#c62828;font-weight:600}
 td.rb{background:#fff8e1;color:#a66b00;font-weight:600}
 .scroll{overflow-x:auto} .notes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px;font-size:12.5px;margin:0 0 8px;color:#333}
-.notes .nsp{display:block;height:8px} .notes b{display:block;font-size:11px;color:#777;text-transform:uppercase;letter-spacing:.03em}
+.notes .nsp{display:block;height:8px} .notes .wide{grid-column:1/-1} .notes b{display:block;font-size:11px;color:#777;text-transform:uppercase;letter-spacing:.03em}
 @media (max-width:800px){.notes{grid-template-columns:1fr}}
 @media (max-width:800px){#fpanel{position:static;width:auto;border-right:0;border-bottom:1px solid #e5e5e5} body.fclosed main,main{margin-left:0} .bar{flex-direction:column} header.top{position:static} nav{position:static;width:auto;max-height:40vh;border-right:0;border-bottom:1px solid #e5e5e5} main{margin-left:0;padding:16px}}
 """
