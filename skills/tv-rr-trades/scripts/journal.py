@@ -23,7 +23,7 @@ Columns:
   Grade               A+ / A / B / C / D / F, the user's call
   Rule grade          formula: C = 2+ "-" grade reasons; B = one "-";
                       A+ = no "-" and 2+ pluses ("+" grade reasons and confluences); else A
-  Grade reason 1-3    dropdown from Lists!B; items start with "+" or "-"
+  Grade reason 1-5    dropdown from Lists!B; items start with "+" or "-"
   Grade notes, General notes   free text
 Safeguard (live in Excel, nothing is changed for the user): Decision turns orange when it doesn't add up: Filtered with
 no filter reason, Missed with one, or Taken with filter reasons and no Filter notes saying why.
@@ -35,7 +35,7 @@ DECISIONS = ["Filtered", "Missed", "Taken"]
 GRADES = ["A+", "A", "B", "C", "D", "F"]
 FILTERS = ["Filter 1", "Filter 2", "Filter 3"]
 CONFS = ["Confluence 1", "Confluence 2", "Confluence 3"]
-REASONS = ["Grade reason 1", "Grade reason 2", "Grade reason 3"]
+REASONS = [f"Grade reason {i}" for i in range(1, 6)]  # up to 5 per trade
 LIST_ROWS = 1000  # rows of the Lists sheet the dropdowns read (OFFSET … COUNTA to row 1000) and that are text-formatted
 COLS = (["Decision"] + FILTERS + ["Filter notes"] + CONFS + ["Auto confluence", "Grade", "Rule grade"] + REASONS
         + ["Grade notes", "General notes"])
