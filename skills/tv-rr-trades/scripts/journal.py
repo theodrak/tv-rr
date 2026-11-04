@@ -229,12 +229,20 @@ def style(ws, cols, n_rows):
 
 def auto_confluence(v, levels, max_dist, unit="pts", size=1.0):
     """levels: {name: price}. Returns (Auto confluence text, updated Confluence 1-3) for one trade row `v`.
-    A level counts when it is within max_dist (price units) of the entry, at or behind it (the stop side). A level
+    A level counts when it is within max_dist (price units) of the entry, at or behind it (the stop side); a level
+    given as (price, "near") is an area and counts within max_dist on either side (shown negative when it is past the
+    entry, on the target side). A level
     found before (listed in the old Auto confluence) but no longer in the slots was removed by the user and is not
     re-added."""
     e, sign = v.get("Entry"), 1 if v.get("Direction") == "Long" else -1
     if e is None: return v.get("Auto confluence"), [v.get(c) for c in CONFS]
-    found = [(n, (e - p) * sign) for n, p in levels.items() if p is not None and 0 <= (e - p) * sign <= max_dist + 1e-9]
+    found = []
+    for n, p in levels.items():
+        near = isinstance(p, tuple)  # (price, "near"): an area, e.g. a volume POC, counts on either side of the entry
+        p = p[0] if near else p
+        if p is None: continue
+        d = (e - p) * sign
+        if (abs(d) if near else d) <= max_dist + 1e-9 and (near or d >= 0): found.append((n, d))
     before = {s.split(" (")[0].strip() for s in str(v.get("Auto confluence") or "").split(";") if s.strip()}
     slots = [v.get(c) for c in CONFS]
     for n, _ in found:

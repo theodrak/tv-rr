@@ -249,6 +249,8 @@ def enrich(path):
                 elif kind == "prior va":
                     pva = indicators.prior_value_area(v["Symbol"], t0)
                     levels[name] = dict(zip(("POC", "VAH", "VAL"), pva)).get(n) if pva else None
+            for m in plug:  # a plugin's own levels: confluence_levels(row, t0) -> {name: price or (price, "near")}
+                if hasattr(m, "confluence_levels"): levels.update(m.confluence_levels(v, t0) or {})
             text, slots = journal.auto_confluence(v, levels, dist, unit, size)
             ws.cell(i, col["Auto confluence"], text)
             for c, x in zip(journal.CONFS, slots): ws.cell(i, col[c], x); v[c] = x
