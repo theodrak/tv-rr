@@ -328,12 +328,15 @@ def anchor(t):
     return "t-" + re.sub(r"[^A-Za-z0-9_-]", "_", f"{t['Symbol']}-{key}")
 
 
-def write_html(path, label, wbp, made, groups=(), extra_facts=(), ranges=()):
+def write_html(path, label, wbp, made, groups=(), extra_facts=(), ranges=(), grid=None):
     """One self-contained page for any browser; images are linked relative to the page, clicking one opens it full size.
     A "VWAP side" filter (With / Against: price on the trade's side of the session VWAP) is added when the log has the column.
     groups adds a strategy's own filter rows: (title, key, value_of(trade), order of the values), key in lowercase letters;
     extra_facts adds cells to each trade's facts table after Decision: (heading, value_of(trade));
     ranges adds From / To number filters: (title, key, number_of(trade) or None), key in lowercase letters.
+    grid replaces the Target buttons with a stop x target table in the filter panel: [(stop pts, [(target pts, workbook
+    column holding Win / Loss for that stop and target), …]), …]. Picking a cell (or "As logged") recalculates both stats
+    panels and drives the Outcome filter; each cell shows the win % of the trades the other filters leave.
     Each trade's section has an id (anchor()), and a one-line page per trade jumps to it (enrich.jump_dir: Office's
     container on a Mac, <page>_files/trades/ elsewhere), because Excel strips the #anchor from links to local files."""
     if any(t.get("VWAP side") for t, _ in made):
@@ -346,6 +349,7 @@ def write_html(path, label, wbp, made, groups=(), extra_facts=(), ranges=()):
     rel = lambda p: os.path.relpath(p, path.parent).replace(os.sep, "/")
     syms = len({t["Symbol"] for t, _ in made}) > 1
     targets = [x for x in STAT_TARGETS if any(t.get(f"TP {x:g}R") for t, _ in made)]  # what the log has
+    gkey = lambda sp, tp: ("g%gx%g" % (sp, tp)).replace(".", "_")  # data-g20x35: stop 20, target 35
     dec = lambda t: str(t.get("Decision") or "Taken")
     grade = lambda t: str(t.get("Grade") or "Ungraded")
     num = lambda v: "" if v is None else f"{v}"
@@ -353,7 +357,9 @@ def write_html(path, label, wbp, made, groups=(), extra_facts=(), ranges=()):
                        f'data-r="{num(t.get("Result R"))}" data-mae="{num(t.get("MAE pts"))}" data-mfe="{num(t.get("MFE pts"))}" '
                        f'data-dir="{h.escape(t["Direction"])}" data-day="{shown_time(t):%Y-%m-%d}"' + "".join(f' data-{k}="{h.escape(str(f(t)))}"' for _, k, f, _ in groups)
                        + "".join(f' data-{k}="{"" if f(t) is None else f(t)}"' for _, k, f in ranges)
-                       + "".join(f' data-{tkey(x)}="{h.escape(str(t.get(f"TP {x:g}R") or ""))}"' for x in targets))
+                       + "".join(f' data-{tkey(x)}="{h.escape(str(t.get(f"TP {x:g}R") or ""))}"' for x in targets)
+                       + f' data-pts="{num(t.get("Result pts"))}"'
+                       + "".join(f' data-{gkey(sp, tp)}="{h.escape(str(t.get(col) or ""))}"' for sp, cells in (grid or []) for tp, col in cells))
     side = "".join(
         f'<a href="#{anchor(t)}" class="{res_of(t)[0]}" {attrs(t)}>'
         f'<b>{shown_time(t):%a} {shown_time(t).day} {shown_time(t):%b %H:%M}</b>'
@@ -430,6 +436,9 @@ header.top h1{font-size:24px} header.top .sub{margin:0 0 8px;font-size:13px}
 .stats table{border-collapse:collapse;margin:0;white-space:nowrap;font-size:12.5px} .stats th,.stats td{border:0;padding:1px 6px;text-align:right}
 .stats tr:first-child th{font-size:10.5px;color:#888;font-weight:400} .stats th:first-child{text-align:left;color:#555;font-weight:600}
 .stats tr:nth-child(2){font-weight:700}
+.sgrid{border-collapse:collapse;margin:2px 0 4px;font-size:11px} .sgrid th{color:#888;font-weight:400;padding:1px 2px;text-align:center}
+.sgrid td{padding:1px} .sgrid button{width:27px;font-size:10px;padding:2px 0;border:1px solid #ddd;border-radius:3px;background:#fff;cursor:pointer}
+.sgrid button.on,.btns button[data-sk].on{background:#1565c0;color:#fff;border-color:#1565c0}
 .tsel{margin-top:6px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;font-size:11px} .tsel span{color:#888;margin-right:4px}
 .tsel button{font-size:11px;padding:1px 6px;border:1px solid #ccc;border-radius:3px;background:#fff;cursor:pointer} .tsel button.on{background:#1565c0;color:#fff;border-color:#1565c0}
 h1{margin:0 0 4px} .sub{color:#666} table{border-collapse:collapse;margin:16px 0} td,th{border:1px solid #ddd;padding:4px 12px;text-align:center}
@@ -468,14 +477,15 @@ const obs=new IntersectionObserver(es=>{const v=es.filter(e=>e.isIntersecting).s
 document.querySelectorAll('main section').forEach(s=>obs.observe(s));
 const sel={res:new Set(),dec:new Set(),grade:new Set()""" + "".join(f",{k}:new Set()" for _, k, _, _ in groups) + """}, secs=[...document.querySelectorAll('main section')];
 const hasBE=secs.some(s=>s.dataset.res==='be');
-let tgt='';  // '' = the logged result; else a what-if target in R (the Target buttons)
-function row(name,list){const k=tgt?'t'+tgt.replace('.',''):'',n=list.length,
-  w=list.filter(s=>k?s.dataset[k]==='Win':s.dataset.res==='tp').length,l=list.filter(s=>k?s.dataset[k]==='Loss':s.dataset.res==='sl').length,
-  num=k=>list.map(s=>parseFloat(s.dataset[k])).filter(x=>!isNaN(x)),
-  avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'–',r=k?w*parseFloat(tgt)-l:num('r').reduce((x,y)=>x+y,0);
-  return `<tr><th>${name}</th><td>${n}</td><td class="tp">${w}</td><td class="sl">${l}</td>${hasBE?`<td class="be">${n-w-l}</td>`:''}<td>${n?Math.round(100*w/n)+'%':'–'}</td>`
-    +`<td class="${r>=0?'tp':'sl'}">${n?(r>=0?'+':'')+r.toFixed(1)+'R':'–'}</td><td>${avg(num('mae'))}</td><td>${avg(num('mfe'))}</td></tr>`}
-function stats(list){return '<table><tr><th></th><th>Trades</th><th>Won</th><th>Lost</th>'+(hasBE?'<th>BE</th>':'')+'<th>Win %</th><th>Net R</th><th>MAE</th><th>MFE</th></tr>'
+// the result being counted: As logged, a Target button (R of the logged stop) or a stop x target cell (pts)
+let scen={k:'',rm:0,sp:NaN,tp:NaN};
+const outc=e=>scen.k?(e.dataset[scen.k]==='Win'?'tp':e.dataset[scen.k]==='Loss'?'sl':'na'):e.dataset.res;
+function row(name,list){const n=list.length,w=list.filter(s=>outc(s)==='tp').length,l=list.filter(s=>outc(s)==='sl').length,
+  num=k=>list.map(s=>parseFloat(s.dataset[k])).filter(x=>!isNaN(x)),sum=a=>a.reduce((x,y)=>x+y,0),
+  avg=a=>a.length?(sum(a)/a.length).toFixed(1):'–',r=scen.k?w*scen.rm-l:sum(num('r')),p=scen.k?w*scen.tp-l*scen.sp:sum(num('pts'));
+  return `<tr><th>${name}</th><td>${n}</td><td class="tp">${w}</td><td class="sl">${l}</td>${hasBE&&!scen.k?`<td class="be">${n-w-l}</td>`:''}<td>${w+l?Math.round(100*w/(w+l))+'%':'–'}</td>`
+    +`<td class="${r>=0?'tp':'sl'}">${n?(r>=0?'+':'')+r.toFixed(1)+'R':'–'}</td><td class="${p>=0?'tp':'sl'}">${n&&!isNaN(p)?(p>=0?'+':'')+Math.round(p):'–'}</td><td>${avg(num('mae'))}</td><td>${avg(num('mfe'))}</td></tr>`}
+function stats(list){return '<table><tr><th></th><th>Trades</th><th>Won</th><th>Lost</th>'+(hasBE&&!scen.k?'<th>BE</th>':'')+'<th>Win %</th><th>Net R</th><th>Net pts</th><th>MAE</th><th>MFE</th></tr>'
   +row('All',list)+row('Long',list.filter(s=>s.dataset.dir==='Long'))+row('Short',list.filter(s=>s.dataset.dir==='Short'))+'</table>'}
 // From / To ranges (write_html's ranges): either box may be blank (no limit); trades without the value drop out once one is set
 const rngs=[...document.querySelectorAll('.rng[data-k]')];
@@ -485,14 +495,27 @@ function inRange(e){return rngs.every(r=>{const a=r.querySelector('.rmin').value
 // From / To dates (either may be blank), by the trade's date as shown in the sidebar
 const dfrom=document.getElementById('dfrom'), dto=document.getElementById('dto');
 const inDates=e=>(!dfrom.value||e.dataset.day>=dfrom.value)&&(!dto.value||e.dataset.day<=dto.value);
-function apply(){const ok=e=>Object.entries(sel).every(([g,set])=>set.size===0||set.has(e.dataset[g]))&&inRange(e)&&inDates(e);
+const pass=(e,skip)=>Object.entries(sel).every(([g,set])=>g===skip||set.size===0||set.has(g==='res'?outc(e):e.dataset[g]))&&inRange(e)&&inDates(e);
+function apply(){const ok=e=>pass(e);
   links.forEach(a=>a.style.display=ok(a)?'':'none');
   const shown=secs.filter(s=>{const v=ok(s);s.style.display=v?'':'none';return v});
-  document.getElementById('shown').textContent=shown.length;document.getElementById('fstats').innerHTML=stats(shown)}
+  document.getElementById('shown').textContent=shown.length;document.getElementById('fstats').innerHTML=stats(shown);
+  // each stop x target cell: the win % of the trades every other filter leaves (the Outcome filter aside)
+  const base=secs.filter(s=>pass(s,'res'));
+  document.querySelectorAll('.sgrid button[data-sk]').forEach(b=>{
+    const w=base.filter(s=>s.dataset[b.dataset.sk]==='Win').length,l=base.filter(s=>s.dataset[b.dataset.sk]==='Loss').length,
+      p=w*(+b.dataset.tp)-l*(+b.dataset.sp);
+    b.textContent=w+l?Math.round(100*w/(w+l))+'%':'–'; b.title=`stop ${b.dataset.sp} / target ${b.dataset.tp}: ${w}W ${l}L, ${p>=0?'+':''}${Math.round(p)} pts`});
+  // the Outcome counts follow the result being counted
+  document.querySelectorAll('#fpanel button[data-g="res"]').forEach(b=>{const i=b.querySelector('i');if(i)i.textContent=secs.filter(s=>outc(s)===b.dataset.v).length})}
+function setScen(x){scen=x; document.getElementById('ostats').innerHTML=stats(secs); apply()}
 document.getElementById('ostats').innerHTML=stats(secs);
-document.querySelectorAll('.tsel button').forEach(b=>b.onclick=()=>{tgt=b.dataset.t;
+document.querySelectorAll('.tsel button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tsel button').forEach(x=>x.classList.toggle('on',x.dataset.t===b.dataset.t));
-  document.getElementById('ostats').innerHTML=stats(secs);apply()});
+  setScen(b.dataset.t?{k:'t'+b.dataset.t.replace('.',''),rm:parseFloat(b.dataset.t),sp:NaN,tp:NaN}:{k:'',rm:0,sp:NaN,tp:NaN})});
+document.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-sk]').forEach(x=>x.classList.toggle('on',x===b));
+  setScen(b.dataset.sk?{k:b.dataset.sk,rm:(+b.dataset.tp)/(+b.dataset.sp),sp:+b.dataset.sp,tp:+b.dataset.tp}:{k:'',rm:0,sp:NaN,tp:NaN})});
 document.querySelectorAll('#fpanel .grp button[data-g]').forEach(b=>b.onclick=()=>{const s=sel[b.dataset.g],v=b.dataset.v;
   if(s.has(v))s.delete(v);else s.add(v);b.classList.toggle('on',s.has(v));apply()});
 rngs.forEach(r=>r.querySelectorAll('input').forEach(i=>i.oninput=apply)); dfrom.oninput=dto.oninput=apply;
@@ -555,14 +578,23 @@ document.addEventListener('keydown',e=>{
   const id=to.hash.slice(1), sec=document.getElementById(id);
   holdMark=Date.now()+400; history.replaceState(null,'','#'+id); sec.scrollIntoView({behavior:'instant',block:'start'}); mark(id)});
 """
-    # the Target buttons, under both stats panels (one choice, kept in step)
-    tsel = ('<div class="tsel"><span>Target</span><button data-t="" class="on">As logged</button>'
+    # the stop x target table (grid), or else the Target buttons under both stats panels (one choice, kept in step)
+    gridh = ""
+    if grid:
+        tps = sorted({tp for _, cells in grid for tp, _ in cells})
+        cell = lambda sp, tp: (f'<td><button data-sk="{gkey(sp, tp)}" data-sp="{sp:g}" data-tp="{tp:g}">·</button></td>'
+                               if any(t_ == tp for t_, _ in dict(grid)[sp]) else "<td></td>")
+        gridh = ('<div class="grp"><div class="gt">Result: stop × target (pts)</div><table class="sgrid"><tr><th>stop</th>'
+                 + "".join(f"<th>{tp:g}</th>" for tp in tps) + "</tr>"
+                 + "".join(f"<tr><th>{sp:g}</th>" + "".join(cell(sp, tp) for tp in tps) + "</tr>" for sp, _ in grid)
+                 + '</table><div class="btns"><button data-sk="" class="on">As logged</button></div></div>')
+    tsel = "" if grid else ('<div class="tsel"><span>Target</span><button data-t="" class="on">As logged</button>'
             + "".join(f'<button data-t="{x:g}">{x:g}R</button>' for x in targets) + '</div>') if targets else ""
     path.write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{h.escape(label)} — trade gallery</title><style>{css}</style></head><body>
 <nav><h3><span id="shown">{len(made)}</span> of {len(made)} trades</h3><button id="order" title="Reverse the list">Newest first ⇅</button>{side}</nav>
 <aside id="fpanel"><div class="bt">Filters <button id="clear">Clear</button></div><div class="grps">
-{group("Outcome", "res", [(c, w, n) for c, w, n in ((c, w, sum(res_of(t)[0] == c for t, _ in made)) for c, _, w, _ in OUTCOMES.values()) if n or c != "be"])}
+{gridh}{group("Outcome", "res", [(c, w, n) for c, w, n in ((c, w, sum(res_of(t)[0] == c for t, _ in made)) for c, _, w, _ in OUTCOMES.values()) if n or c != "be"])}
 {group("Decision", "dec", values(dec))}{group("Grade", "grade", values(grade))}
 {"".join(group(title, k, [(v, v, n) for v in order if (n := sum(str(f(t)) == v for t, _ in made))]) for title, k, f, order in groups)}
 {"".join(range_box(*r) for r in ranges)}
