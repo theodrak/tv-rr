@@ -113,6 +113,13 @@ itself), and the gallery draws the drawings on the trade's charts in their Tradi
 positions. `to_tradingview.py … --refs` puts the stored drawings on the clipboard with their trades (each
 drawing once, under the positions).
 
+## Column order (per workbook)
+
+A workbook's entry in `~/.tv-rr/config.json` › workbooks can set `"order"`: the Trades sheet's headers in the order
+wanted (columns it doesn't name follow, as they were) and `"freeze"`: how many columns stay in view on the left
+(default 6). The rebuild lays the sheet out that way every time; moving columns by hand in Excel doesn't stick. Keep
+Filter 1–3, Confluence 1–3 and Grade reason 1–5 each together (the Rule grade formula reads them as ranges).
+
 ## TV chart column
 
 **TV chart** (column 5, next to the gallery's **Chart** link) holds the user's own TradingView chart link for each trade.
