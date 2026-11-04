@@ -257,6 +257,7 @@ def enrich(path):
     for c in NEW_COLS + plug_cols: ws.column_dimensions[get_column_letter(col[c])].width = 10
     ws.auto_filter.ref = ws.dimensions  # extract.py set it before these columns existed
     breakdown(wb, records)
+    import styles; styles.apply(ws, path)  # the user's own widths / alignment (tv-rr-trades styles.py)
     shown(); wb.save(path)
     try: add_chart_links(path)
     except PermissionError: pass

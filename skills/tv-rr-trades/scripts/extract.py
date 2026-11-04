@@ -451,6 +451,7 @@ def save(path, rows):
     from openpyxl.utils import get_column_letter
     lists = journal.read_lists(path) if journal.enabled(path) else None
     COLS = columns(lists is not None, path)
+    import styles; styles.capture(path)  # the user's own widths / alignment, put back after the rebuild
     wb = Workbook(); ws = wb.active; ws.title = "Trades"
     ws.append([HEADERS.get(c, c) for c in COLS])
     for c in ws[1]: c.font = Font(bold=True); c.alignment = Alignment(horizontal="center", wrap_text=True)
@@ -501,6 +502,7 @@ def save(path, rows):
         ws.conditional_formatting.add(f"{L}2:{L}{max(len(rows) + 1, 2)}", FormulaRule(
             formula=[f'AND(${L}2<>"",${L}2<>${O}2)'], fill=PatternFill("solid", bgColor="FFF59D")))
     ws.auto_filter.ref = ws.dimensions
+    styles.apply(ws, path)
     path.parent.mkdir(parents=True, exist_ok=True); wb.save(path)
 
 
