@@ -442,7 +442,22 @@ def columns(with_journal, path=None):
     for c, target in x.get("place", {}).items():
         if c in out and target in out and c != target:
             out.remove(c); out.insert(out.index(target) + 1, c)
+    if x.get("order"):  # the workbook's own column order: named columns first, as listed; the rest after, as they were
+        inv = {v: k for k, v in HEADERS.items()}
+        have = set(out) | {legacy_name(h) for h in sheet_headers(path)}  # incl. columns tv-rr-analysis / plugins add
+        named = [c for c in (inv.get(h, h) for h in x["order"]) if c in have]
+        named = list(dict.fromkeys(named))
+        out = named + [c for c in out if c not in named]
     return out
+
+
+def sheet_headers(path):
+    """The Trades sheet's headers as they are now (empty for a new workbook)."""
+    from openpyxl import load_workbook
+    try:
+        ws = load_workbook(path, read_only=True)["Trades"]
+        return [h for h in next(ws.iter_rows(max_row=1, values_only=True)) if h]
+    except Exception: return []
 
 
 def save(path, rows):
@@ -456,7 +471,8 @@ def save(path, rows):
     wb = Workbook(); ws = wb.active; ws.title = "Trades"
     ws.append([HEADERS.get(c, c) for c in COLS])
     for c in ws[1]: c.font = Font(bold=True); c.alignment = Alignment(horizontal="center", wrap_text=True)
-    ws.freeze_panes = "G2"  # header row and Symbol, Direction, Fill time, Chart, TV chart, Outcome stay in view
+    from openpyxl.utils import get_column_letter as _L
+    ws.freeze_panes = f"{_L((config.extras_for(path)['freeze'] or 6) + 1)}2"  # header row + the first columns stay in view
     from openpyxl.comments import Comment
     ws.cell(1, COLS.index("Entry time") + 1).comment = Comment(f"Local times are shown in {config.tz_name()}.", "tv-rr")
     from openpyxl.worksheet.datavalidation import DataValidation
