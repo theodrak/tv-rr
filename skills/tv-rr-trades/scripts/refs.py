@@ -24,9 +24,10 @@ KINDS = {"LineToolRectangle": "Box", "LineToolTrendLine": "Trendline", "LineTool
          "LineToolExtended": "Extended line"}
 
 
-def clipboard_sources():
+def clipboard_sources(clip_file=None):
+    """The drawings on the clipboard, or in a saved copy of it (clip_file: a queued change waiting for Excel to close)."""
     from extract import read_clipboard
-    m = re.search(r'data-tradingview-clip="([^"]*)"', read_clipboard())
+    m = re.search(r'data-tradingview-clip="([^"]*)"', Path(clip_file).read_text() if clip_file else read_clipboard())
     if not m: sys.exit("No TradingView drawings on the clipboard.")
     return [s["source"] for s in json.loads(html.unescape(m.group(1)))["sources"]]
 
@@ -86,13 +87,15 @@ def main(default_workbook=None):
     ap = argparse.ArgumentParser(); ap.add_argument("--workbook", default=default_workbook)
     ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--clear", action="store_true")
     ap.add_argument("--add", action="store_true", help="add the copied drawings to the ones stored, instead of replacing them")
+    ap.add_argument("--clip-file", help="read the drawings from this saved clipboard instead of the clipboard")
     a = ap.parse_args(); path = config.workbook(a.workbook)
-    if (path.parent / f"~${path.name}").exists(): sys.exit("The workbook is open in Excel: save and close it first.")
+    if (path.parent / f"~${path.name}").exists() and not a.dry_run:
+        sys.exit("The workbook is open in Excel: save and close it first (or queue this change).")
     from openpyxl import load_workbook
     wb = load_workbook(path); ws = wb["Trades"]
     head = [c.value for c in ws[1]]
     rows = [dict(zip(head, r)) for r in ws.iter_rows(min_row=2, values_only=True)]
-    src = clipboard_sources()
+    src = clipboard_sources(a.clip_file)
     from extract import MARK_TITLE  # the trades' own labels (to_tradingview.py --mark, vwap_to_tv.py): not reference drawings
     pos = [s for s in src if "RiskReward" in s["type"]]
     drawn = [s for s in src if "RiskReward" not in s["type"] and not MARK_TITLE.match(s["state"].get("title") or "")]
