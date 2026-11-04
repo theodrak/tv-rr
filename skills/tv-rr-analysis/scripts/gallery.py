@@ -226,6 +226,7 @@ FACTS = ("Risk", "5m ATR", "1/2 stop", "1R", "1.5R", "2R", "MAE", "MFE", "Decisi
 STAT_TARGETS = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2)
 tkey = lambda x: "t" + f"{x:g}".replace(".", "")  # data-t025 for 0.25R
 NOTES = ("Filter notes", "Grade notes", "General notes")
+NOTE_MARK = "**Notes:** "  # before the filter note in Filter notes: bold in the Obsidian page as it is, <b> in the HTML
 RESULT_MARK = {"Win": "✅ Win", "Loss": "❌ Loss", "BE": "⚪ BE"}
 # Outcome → (CSS class, heading mark, sidebar word, colour). BE: the stop had been moved to the entry and price came back to it
 OUTCOMES = {"TP": ("tp", "✅ TP", "Win", "#2e7d32"), "Stop": ("sl", "❌ Stop", "Loss", "#c62828"), "BE": ("be", "⚪ BE", "BE", "#616161")}
@@ -263,7 +264,9 @@ def facts(t, links):
            ("Decision", txt("Decision"), None), ("Grade", txt("Grade"), None), ("TV chart", "open" if url else "–", url)]
     notes = [(n, txt(n)) for n in NOTES]
     # Filter notes: the filter reasons (Filter 1-3), one per line, then the note itself, whichever are filled in
-    lines = [str(t[c]).strip() for c in ("Filter 1", "Filter 2", "Filter 3", "Filter notes") if str(t.get(c) or "").strip()]
+    reasons = [str(t[c]).strip() for c in ("Filter 1", "Filter 2", "Filter 3") if str(t.get(c) or "").strip()]
+    lines = [f"{k}. {x}" for k, x in enumerate(reasons, 1)]
+    if str(t.get("Filter notes") or "").strip(): lines.append(NOTE_MARK + str(t["Filter notes"]).strip())  # bold "Notes:" on the page
     notes[0] = ("Filter notes", "\n".join(lines) or "–")
     return top, notes
 
@@ -404,7 +407,7 @@ def write_html(path, label, wbp, made, groups=(), extra_facts=(), ranges=(), gri
             if u: cells.append('<td><a href="%s" target="_blank">%s</a></td>' % (h.escape(u), h.escape(v)))
             else: cells.append('<td class="%s">%s</td>' % ({"Win": "rw", "Loss": "rl", "BE": "rb"}.get(v, ""), h.escape(v)))
         heads = "".join("<th>%s</th>" % h.escape(n) for n in FACTS[:at] + tuple(n for n, _ in extra_facts) + FACTS[at:])
-        note = "".join('<div><b>%s</b> %s</div>' % (h.escape(n), h.escape(v).replace("\n", "<br>")) for n, v in notes)
+        note = "".join('<div><b>%s</b> %s</div>' % (h.escape(n), h.escape(v).replace("\n", "<br>").replace(h.escape(NOTE_MARK), "<b>Notes:</b> ")) for n, v in notes)
         return ('<div class="scroll"><table class="facts"><tr>%s</tr><tr>%s</tr></table></div><div class="notes">%s</div>'
                 % (heads, "".join(cells), note))
 
