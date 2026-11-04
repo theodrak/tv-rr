@@ -107,7 +107,7 @@ fib retracement, horizontal line or ray). Each position is matched to its row by
 drawing id, else symbol + direction + fill/entry time (NO UNIQUE MATCH → stop and say so). **Every** other drawing on
 the clipboard is stored on **every** trade copied with it (the same elements usually apply to a few trades), on the
 **Chart Refs** sheet: trade id, trade, kind, both points in local time, and the drawing's JSON. Re-copying a trade
-replaces its drawings; `--clear` removes them. Check the workbook isn't open in Excel first, run `--dry-run` and show
+replaces its drawings (`--add` adds to them instead); `--clear` removes them. Check the workbook isn't open in Excel first, run `--dry-run` and show
 what goes on which trade, then run it for real. The rebuild keeps the sheet (it keeps any sheet it doesn't make
 itself), and the gallery draws the drawings on the trade's charts in their TradingView colours, line styles and label
 positions. `to_tradingview.py … --refs` puts the stored drawings on the clipboard with their trades (each

@@ -5,9 +5,10 @@ Copy the trades' Long/Short Positions together with the drawings that go with th
 matched to its workbook row by the "id X" in its name (the name to_tradingview.py gives it), else by its own drawing
 id, else by symbol, direction and fill (or entry) time. Every other drawing on the clipboard is stored on EVERY trade
 copied with it (the same box or fib usually applies to a few trades). Copying a trade again replaces the drawings
-stored for it (so to remove one, re-copy the trade without it); --clear removes a trade's drawings.
+stored for it (so to remove one, re-copy the trade without it); --add adds them to the stored ones instead (an
+identical one isn't stored twice); --clear removes a trade's drawings.
 
-  refs.py [--workbook PATH] [--dry-run] [--clear]
+  refs.py [--workbook PATH] [--dry-run] [--add | --clear]
 
 The rebuild (extract.py) keeps the sheet. Galleries call load() for {Drawing id: [drawing, ...]} and draw() to put
 them on a chart.
@@ -84,6 +85,7 @@ def name(r): return f'{r.get("Symbol")} {r["Direction"]} {(r.get("Fill time") or
 def main(default_workbook=None):
     ap = argparse.ArgumentParser(); ap.add_argument("--workbook", default=default_workbook)
     ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--clear", action="store_true")
+    ap.add_argument("--add", action="store_true", help="add the copied drawings to the ones stored, instead of replacing them")
     a = ap.parse_args(); path = config.workbook(a.workbook)
     if (path.parent / f"~${path.name}").exists(): sys.exit("The workbook is open in Excel: save and close it first.")
     from openpyxl import load_workbook
@@ -102,10 +104,12 @@ def main(default_workbook=None):
         if r not in trades: trades.append(r)
     stored = load(path)
     for r in trades:
-        k = str(r["Drawing id"]); was = len(stored.get(k, []))
-        print(f"{name(r)} (id {k}): " + ("cleared" if a.clear else ", ".join(KINDS.get(s["type"], s["type"]) for s in drawn) or "no drawings")
-              + (f"  (replaces {was} stored)" if was else ""))
-        stored[k] = [] if a.clear else list(drawn)
+        k = str(r["Drawing id"]); old = stored.get(k, []); was = len(old)
+        same = lambda s: json.dumps({x: v for x, v in s.items() if x not in ("id", "zorder", "linkKey")}, sort_keys=True)
+        new = [s for s in drawn if same(s) not in {same(o) for o in old}] if a.add else drawn
+        print(f"{name(r)} (id {k}): " + ("cleared" if a.clear else ", ".join(KINDS.get(s["type"], s["type"]) for s in new) or "no drawings")
+              + ((f"  (added to {was} stored)" if a.add else f"  (replaces {was} stored)") if was and not a.clear else ""))
+        stored[k] = [] if a.clear else old + new if a.add else list(drawn)
     if a.dry_run: print("dry run, nothing written"); return
     if SHEET in wb.sheetnames: del wb[SHEET]
     sh = wb.create_sheet(SHEET); sh.append(HEAD)
