@@ -272,6 +272,10 @@ def facts(t, links):
     lines = [f"{k}. {x}" for k, x in enumerate(reasons, 1)]
     if str(t.get("Filter notes") or "").strip(): lines.append(NOTE_MARK + str(t["Filter notes"]).strip())  # bold "Notes:" on the page
     notes[1] = ("Filter notes", "\n".join(lines) or "–")
+    # Grade notes: the note (yours, or a worked-out reason a skill puts there), then Grade reason 1-5, numbered, one per line
+    greasons = [str(t[c]).strip() for c in (f"Grade reason {i}" for i in range(1, 6)) if str(t.get(c) or "").strip()]
+    gl = ([str(t["Grade notes"]).strip()] if str(t.get("Grade notes") or "").strip() else []) + [f"{k}. {x}" for k, x in enumerate(greasons, 1)]
+    notes[2] = ("Grade notes", "\n".join(gl) or "–")
     if notes[3][1] == "–": notes.pop(3)  # General notes only when there is one
     return top, notes
 
