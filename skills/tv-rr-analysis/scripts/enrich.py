@@ -223,14 +223,7 @@ def enrich(path):
             if c == "VWAP in the way": cell.fill = {"Yes": bad}.get(out[c], PatternFill())
             if c == "VWAP behind": cell.fill = {"Yes": good}.get(out[c], PatternFill())
             if c == "VWAP dist" and out[c] is not None and out[c] < 0: cell.fill = bad
-        for m in plug:
-            got = m.compute(v, t0) if t0 and v.get("Symbol") else {}
-            shade = getattr(m, "FILLS", {})  # {column: {value: hex colour}}: a plugin's own highlights
-            for c in m.COLUMNS:
-                cell = ws.cell(i, col[c], got.get(c)); cell.alignment = Alignment(horizontal="center"); out[c] = got.get(c)
-                sh = shade.get(c) or {}
-                hx = sh(got.get(c)) if callable(sh) else sh.get(got.get(c))
-                cell.fill = PatternFill("solid", fgColor=hx) if hx else PatternFill()
+        # Auto confluence first, so a plugin working from Confluence 1-3 (e.g. its grading notes) sees this run's levels
         if "Auto confluence" in col and v.get("Symbol") not in auto_cache: auto_cache[v.get("Symbol")] = journal.auto_settings(wb, v.get("Symbol"))
         auto = auto_cache.get(v.get("Symbol")) if "Auto confluence" in col else None
         if auto and t0 and v.get("Symbol"):
@@ -255,6 +248,14 @@ def enrich(path):
             ws.cell(i, col["Auto confluence"], text)
             for c, x in zip(journal.CONFS, slots): ws.cell(i, col[c], x); v[c] = x
             v["Auto confluence"] = text
+        for m in plug:
+            got = m.compute(v, t0) if t0 and v.get("Symbol") else {}
+            shade = getattr(m, "FILLS", {})  # {column: {value: hex colour}}: a plugin's own highlights
+            for c in m.COLUMNS:
+                cell = ws.cell(i, col[c], got.get(c)); cell.alignment = Alignment(horizontal="center"); out[c] = got.get(c)
+                sh = shade.get(c) or {}
+                hx = sh(got.get(c)) if callable(sh) else sh.get(got.get(c))
+                cell.fill = PatternFill("solid", fgColor=hx) if hx else PatternFill()
         records.append((v, out))
     for c in NEW_COLS + plug_cols: ws.column_dimensions[get_column_letter(col[c])].width = 10
     ws.auto_filter.ref = ws.dimensions  # extract.py set it before these columns existed
