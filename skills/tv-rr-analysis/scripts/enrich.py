@@ -56,6 +56,12 @@ NEW_COLS = ["1/2 stop"] + TARGET_COLS + ["MAE pts", "MFE pts", "BE at 55%", "1.5
 OBSOLETE = ["10pt", "15pt", "20pt", "30pt", "40pt", "50pt", "30pt BE at 55%", "30pt BE at 20pt"]
 
 
+def put(ws, r, c, value):
+    """Write a cell, clearing it when value is None (openpyxl's ws.cell(r, c, None) leaves the old value)."""
+    cell = ws.cell(r, c); cell.value = value
+    return cell
+
+
 def walk(bars, t0, long_, e, sl, tp, be_at=None):
     """Fill at the entry along each candle's path, then the first of stop/TP. Returns (result, mae, both_in_exit_candle, mfe):
     result is "Win", "Loss", "Open" or None (never filled); mae / mfe are the worst move against and the best move for the
@@ -249,14 +255,16 @@ def enrich(path):
                 if hasattr(m, "confluence_skip"): drop |= set(m.confluence_skip(v, t0) or ())
             for n in drop: levels.pop(n, None)
             text, slots = journal.auto_confluence(v, levels, dist, unit, size, drop)
-            ws.cell(i, col["Auto confluence"], text)
-            for c, x in zip(journal.CONFS, slots): ws.cell(i, col[c], x); v[c] = x
+            put(ws, i, col["Auto confluence"], text)
+            for c, x in zip(journal.CONFS, slots): put(ws, i, col[c], x); v[c] = x
             v["Auto confluence"] = text
         for m in plug:
             got = m.compute(v, t0) if t0 and v.get("Symbol") else {}
             shade = getattr(m, "FILLS", {})  # {column: {value: hex colour}}: a plugin's own highlights
             for c in m.COLUMNS:
-                cell = ws.cell(i, col[c], got.get(c)); cell.alignment = Alignment(horizontal="center"); out[c] = got.get(c)
+                # a column the plugin returned is written as returned (None clears it); one it left out is untouched
+                cell = put(ws, i, col[c], got[c]) if c in got else ws.cell(i, col[c]); cell.alignment = Alignment(horizontal="center")
+                out[c] = got.get(c) if c in got else cell.value
                 sh = shade.get(c) or {}
                 hx = sh(got.get(c)) if callable(sh) else sh.get(got.get(c))
                 cell.fill = PatternFill("solid", fgColor=hx) if hx else PatternFill()

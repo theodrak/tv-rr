@@ -248,8 +248,9 @@ def auto_confluence(v, levels, max_dist, unit="pts", size=1.0, drop=()):
     # drop: levels that don't count on this trade (a plugin's rule, e.g. no WEQ early in the week): taken out of the
     # slots where the script had put them (listed in the old Auto confluence), the rest moving up; one you typed stays
     gone = [x for x in slots if x in drop and x in before]
-    if gone:
-        slots = [x for x in slots if x not in gone]; slots += [None] * (len(CONFS) - len(slots))
+    seen = set(); twice = [k for k, x in enumerate(slots) if x and (x in seen or seen.add(x))]  # a level twice: once
+    if gone or twice:
+        slots = [x for k, x in enumerate(slots) if x and x not in gone and k not in twice]; slots += [None] * (len(CONFS) - len(slots))
     for n, _ in found:
         if n in slots or n in before or None not in slots: continue
         slots[slots.index(None)] = n
