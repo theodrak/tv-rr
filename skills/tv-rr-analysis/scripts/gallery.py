@@ -416,7 +416,11 @@ nav a.tp{border-left-color:#43a047} nav a.tp span{color:#2e7d32} nav a.sl{border
 nav a:hover{background:#eee} nav a.active{background:#e3f2fd}
 #order{display:block;margin:0 8px 8px;padding:3px 8px;font-size:12px;border:1px solid #ccc;border-radius:5px;background:#fff;cursor:pointer;color:#333}
 #order:hover{background:#eee}
-main{margin-left:230px;padding:0 28px 24px;max-width:1300px}
+main{margin-left:480px;padding:0 28px 24px;max-width:1300px}
+#fpanel{position:fixed;top:0;bottom:0;left:230px;width:250px;overflow-y:auto;border-right:1px solid #e5e5e5;background:#fcfcfc;padding:12px 10px;font-size:12px}
+#fpanel .bt{font-size:11px;color:#777;text-transform:uppercase;letter-spacing:.03em;margin-bottom:8px} #fpanel .grps{display:block} #fpanel .grp{margin-bottom:9px}
+#ftog{font:12px inherit;padding:2px 8px;border:1px solid #ddd;background:#fff;border-radius:4px;cursor:pointer;vertical-align:middle}
+body.fclosed #fpanel{display:none} body.fclosed main{margin-left:230px}
 header.top{position:sticky;top:0;z-index:10;background:#fff;padding:14px 0 10px;border-bottom:1px solid #e5e5e5}
 header.top h1{font-size:24px} header.top .sub{margin:0 0 8px;font-size:13px}
 .bar{display:flex;gap:10px;align-items:stretch} .blk{border:1px solid #e5e5e5;border-radius:6px;padding:6px 10px;background:#fafafa}
@@ -452,7 +456,7 @@ td.rb{background:#fff8e1;color:#a66b00;font-weight:600}
 .scroll{overflow-x:auto} .notes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px;font-size:12.5px;margin:0 0 8px;color:#333}
 .notes b{display:block;font-size:11px;color:#777;text-transform:uppercase;letter-spacing:.03em}
 @media (max-width:800px){.notes{grid-template-columns:1fr}}
-@media (max-width:800px){.bar{flex-direction:column} header.top{position:static} nav{position:static;width:auto;max-height:40vh;border-right:0;border-bottom:1px solid #e5e5e5} main{margin-left:0;padding:16px}}
+@media (max-width:800px){#fpanel{position:static;width:auto;border-right:0;border-bottom:1px solid #e5e5e5} body.fclosed main,main{margin-left:0} .bar{flex-direction:column} header.top{position:static} nav{position:static;width:auto;max-height:40vh;border-right:0;border-bottom:1px solid #e5e5e5} main{margin-left:0;padding:16px}}
 """
     js = """
 let holdMark=0;  // a trade picked with the keys stays selected while the page settles
@@ -489,14 +493,17 @@ document.getElementById('ostats').innerHTML=stats(secs);
 document.querySelectorAll('.tsel button').forEach(b=>b.onclick=()=>{tgt=b.dataset.t;
   document.querySelectorAll('.tsel button').forEach(x=>x.classList.toggle('on',x.dataset.t===b.dataset.t));
   document.getElementById('ostats').innerHTML=stats(secs);apply()});
-document.querySelectorAll('header .grp button').forEach(b=>b.onclick=()=>{const s=sel[b.dataset.g],v=b.dataset.v;
+document.querySelectorAll('#fpanel .grp button[data-g]').forEach(b=>b.onclick=()=>{const s=sel[b.dataset.g],v=b.dataset.v;
   if(s.has(v))s.delete(v);else s.add(v);b.classList.toggle('on',s.has(v));apply()});
 rngs.forEach(r=>r.querySelectorAll('input').forEach(i=>i.oninput=apply)); dfrom.oninput=dto.oninput=apply;
 document.getElementById('clear').onclick=()=>{Object.values(sel).forEach(s=>s.clear()); rngs.forEach(r=>r.querySelectorAll('input').forEach(i=>i.value='')); dfrom.value=dto.value='';
-  document.querySelectorAll('header .grp button').forEach(b=>b.classList.remove('on'));apply()};
+  document.querySelectorAll('#fpanel .grp button[data-g]').forEach(b=>b.classList.remove('on'));apply()};
+// the filter panel opens and closes with the ☰ Filters button; remembered in this browser
+try{if(localStorage.getItem('tvrr-fclosed')==='1')document.body.classList.add('fclosed')}catch(e){}
+document.getElementById('ftog').onclick=()=>{const c=document.body.classList.toggle('fclosed');try{localStorage.setItem('tvrr-fclosed',c?'1':'0')}catch(e){};hh()};
 apply();
-document.querySelectorAll('header button[data-img]').forEach(b=>b.onclick=()=>{   // one choice at a time
-  document.querySelectorAll('header button[data-img]').forEach(x=>x.classList.toggle('on',x===b));
+document.querySelectorAll('button[data-img]').forEach(b=>b.onclick=()=>{   // one choice at a time
+  document.querySelectorAll('button[data-img]').forEach(x=>x.classList.toggle('on',x===b));
   document.body.classList.remove('img-ent','img-fol'); if(b.dataset.img!=='both')document.body.classList.add('img-'+b.dataset.img);hh()});
 // clicking a chart shows it at ~95% of the window over a greyed backdrop. The red cross, a click on the backdrop, a
 // double-click or Escape closes it; the arrow keys and the side arrows step through the charts the page is showing,
@@ -554,15 +561,15 @@ document.addEventListener('keydown',e=>{
     path.write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{h.escape(label)} — trade gallery</title><style>{css}</style></head><body>
 <nav><h3><span id="shown">{len(made)}</span> of {len(made)} trades</h3><button id="order" title="Reverse the list">Newest first ⇅</button>{side}</nav>
-<main><header class="top"><h1>{h.escape(label)} — trade gallery</h1><p class="sub">{len(made)} trades · {first.day} {first:%b %Y} → {last.day} {last:%b %Y} · times {h.escape(config.tz_name())} · from {h.escape(wbp.name)}</p>
-<div class="bar"><div class="blk"><div class="bt">All trades</div><div class="stats" id="ostats"></div>{tsel}</div>
-<div class="blk filters"><div class="bt">Filters <button id="clear">Clear</button></div><div class="grps">
+<aside id="fpanel"><div class="bt">Filters <button id="clear">Clear</button></div><div class="grps">
 {group("Outcome", "res", [(c, w, n) for c, w, n in ((c, w, sum(res_of(t)[0] == c for t, _ in made)) for c, _, w, _ in OUTCOMES.values()) if n or c != "be"])}
 {group("Decision", "dec", values(dec))}{group("Grade", "grade", values(grade))}
 {"".join(group(title, k, [(v, v, n) for v in order if (n := sum(str(f(t)) == v for t, _ in made))]) for title, k, f, order in groups)}
 {"".join(range_box(*r) for r in ranges)}
 <div class="grp"><div class="gt">Dates</div><div class="btns rng drng">from <input id="dfrom" type="date" min="{first:%Y-%m-%d}" max="{last:%Y-%m-%d}"> to <input id="dto" type="date" min="{first:%Y-%m-%d}" max="{last:%Y-%m-%d}"></div></div>
-<div class="grp"><div class="gt">Images</div><div class="btns"><button data-img="ent">Entry only</button><button data-img="fol">Exit only</button><button data-img="both" class="on">Both</button></div></div></div></div>
+<div class="grp"><div class="gt">Images</div><div class="btns"><button data-img="ent">Entry only</button><button data-img="fol">Exit only</button><button data-img="both" class="on">Both</button></div></div></div></aside>
+<main><header class="top"><h1><button id="ftog" title="Show / hide the filters">☰ Filters</button> {h.escape(label)} — trade gallery</h1><p class="sub">{len(made)} trades · {first.day} {first:%b %Y} → {last.day} {last:%b %Y} · times {h.escape(config.tz_name())} · from {h.escape(wbp.name)}</p>
+<div class="bar"><div class="blk"><div class="bt">All trades</div><div class="stats" id="ostats"></div>{tsel}</div>
 <div class="blk"><div class="bt">Filtered</div><div class="stats" id="fstats"></div>{tsel}</div></div></header>
 <p>Each trade has two charts: at entry (only what was visible at the fill) and the follow-through. Pick a trade on the left; click a chart to enlarge it, use ← → to step through the charts shown, and close it with the red cross, a click outside it, a double-click or Escape.</p>
 {body}</main><div id="lb" role="dialog" aria-modal="true" aria-label="Chart"><button id="lbx" aria-label="Close">&#x2715;</button>
