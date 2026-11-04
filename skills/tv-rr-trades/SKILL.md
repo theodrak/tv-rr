@@ -110,7 +110,8 @@ the clipboard is stored on **every** trade copied with it (the same elements usu
 replaces its drawings; `--clear` removes them. Check the workbook isn't open in Excel first, run `--dry-run` and show
 what goes on which trade, then run it for real. The rebuild keeps the sheet (it keeps any sheet it doesn't make
 itself), and the gallery draws the drawings on the trade's charts in their TradingView colours, line styles and label
-positions.
+positions. `to_tradingview.py … --refs` puts the stored drawings on the clipboard with their trades (each
+drawing once, under the positions).
 
 ## TV chart column
 

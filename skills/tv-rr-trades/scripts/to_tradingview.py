@@ -109,6 +109,7 @@ def main():
                     help="add a text with this column's value (the first column that has one) outside each trade's stop")
     ap.add_argument("--mark-gap", type=float, default=5, help="pts between the stop and the text")
     ap.add_argument("--mark-height", type=float, default=12, help="the text's height in pts, to clear a short's stop")
+    ap.add_argument("--refs", action="store_true", help="also the drawings stored with the trades (Chart Refs sheet, refs.py)")
     ap.add_argument("--label"); ap.add_argument("--out"); ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     if not (a.id or a.date or a.direction or a.outcome or a.last):
@@ -133,6 +134,10 @@ def main():
         m = mark(r, tb, a.mark, a.mark_gap, a.mark_height) if a.mark else None
         if m: sources.append(m); marked += 1
         sources.append(drawing(r, base, label, a.min_minutes))
+    if a.refs:  # first, so they sit under the positions
+        from refs import clip_sources
+        extra = clip_sources(path, [r.get("Drawing id") for r in rows]); sources = extra + sources
+        print(f"{len(extra)} stored drawing(s) with them")
     # the object tree sorts by z-order (highest at the top), not by paste order: number them so the tree reads oldest
     # trade first, each position with its text under it
     top = base["source"].get("zorder", 0) + len(sources)

@@ -45,6 +45,23 @@ def load(path):
     return out
 
 
+def clip_sources(path, trade_ids):
+    """The drawings stored for these trades, ready to paste with them: each as a TradingView clipboard drawing with a new
+    id; one stored on several of the trades is pasted once."""
+    import random, string, uuid
+    stored = load(path); seen = set(); out = []
+    for k in trade_ids:
+        for s in stored.get(str(k), []):
+            key = json.dumps({x: v for x, v in s.items() if x not in ("id", "zorder", "linkKey")}, sort_keys=True)
+            if key in seen: continue
+            seen.add(key)
+            src = json.loads(json.dumps(s)); src.pop("linkKey", None)
+            src["id"] = "".join(random.choices(string.ascii_letters + string.digits, k=6))
+            out.append({"type": "drawing", "geometry": [{"x": 0.5, "y": 0.5} for _ in src.get("points") or [0]],
+                        "source": src, "modelId": str(uuid.uuid4())})
+    return out
+
+
 def local(t): return dt.datetime.fromtimestamp(t, config.tz()).replace(tzinfo=None)
 
 
