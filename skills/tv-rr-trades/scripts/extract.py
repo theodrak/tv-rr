@@ -452,6 +452,7 @@ def save(path, rows):
     lists = journal.read_lists(path) if journal.enabled(path) else None
     COLS = columns(lists is not None, path)
     import styles; styles.capture(path)  # the user's own widths / alignment, put back after the rebuild
+    kept = keep_sheets(path)
     wb = Workbook(); ws = wb.active; ws.title = "Trades"
     ws.append([HEADERS.get(c, c) for c in COLS])
     for c in ws[1]: c.font = Font(bold=True); c.alignment = Alignment(horizontal="center", wrap_text=True)
@@ -503,7 +504,34 @@ def save(path, rows):
             formula=[f'AND(${L}2<>"",${L}2<>${O}2)'], fill=PatternFill("solid", bgColor="FFF59D")))
     ws.auto_filter.ref = ws.dimensions
     styles.apply(ws, path)
+    restore_sheets(wb, kept)
     path.parent.mkdir(parents=True, exist_ok=True); wb.save(path)
+
+
+MADE_HERE = ("Trades", "Lists", "Auto confluence", "Breakdown")  # sheets the rebuild (and tv-rr-analysis) write themselves
+
+
+def keep_sheets(path):
+    """Any other sheet in the workbook (one a plugin or the user added, e.g. Chart Refs) as values and column widths, so
+    the rebuild, which starts a fresh workbook, can put it back as it was."""
+    if not Path(path).exists(): return []
+    from openpyxl import load_workbook
+    try: wb = load_workbook(path)
+    except Exception: return []
+    return [(ws.title, [list(r) for r in ws.iter_rows(values_only=True)],
+             {k: d.width for k, d in ws.column_dimensions.items() if d.width}, ws.freeze_panes)
+            for ws in wb.worksheets if ws.title not in MADE_HERE]
+
+
+def restore_sheets(wb, kept):
+    from openpyxl.styles import Font
+    for title, rows, widths, freeze in kept:
+        ws = wb.create_sheet(title)
+        for r in rows: ws.append(r)
+        if rows:
+            for c in ws[1]: c.font = Font(bold=True)
+        for k, w in widths.items(): ws.column_dimensions[k].width = w
+        ws.freeze_panes = freeze
 
 
 def fmt(r):
