@@ -264,16 +264,16 @@ def facts(t, links):
            ("1.5R", txt("TP 1.5R"), None), ("2R", txt("TP 2R"), None), ("MAE", num("MAE pts"), None), ("MFE", num("MFE pts"), None),
            ("Decision", txt("Decision"), None), ("Grade", txt("Grade"), None), ("TV chart", "open" if url else "–", url)]
     notes = [(n, txt(n)) for n in NOTES if n != "Confluence"]
-    # Confluence: Confluence 1-3, numbered, one per line
-    confs = [str(t[c]).strip() for c in ("Confluence 1", "Confluence 2", "Confluence 3") if str(t.get(c) or "").strip()]
+    # Confluence: Confluence 1-4, numbered, one per line
+    confs = [str(t[c]).strip() for c in (f"Confluence {i}" for i in range(1, 5)) if str(t.get(c) or "").strip()]
     notes.insert(0, ("Confluence", "\n".join(f"{k}. {x}" for k, x in enumerate(confs, 1)) or "–"))
     # Filter notes: the filter reasons (Filter 1-3), one per line, then the note itself, whichever are filled in
     reasons = [str(t[c]).strip() for c in ("Filter 1", "Filter 2", "Filter 3") if str(t.get(c) or "").strip()]
     lines = [f"{k}. {x}" for k, x in enumerate(reasons, 1)]
     if str(t.get("Filter notes") or "").strip(): lines.append(NOTE_MARK + str(t["Filter notes"]).strip())  # bold "Notes:" on the page
     notes[1] = ("Filter notes", "\n".join(lines) or "–")
-    # Grade notes: the note (yours, or a worked-out reason a skill puts there), then Grade reason 1-5, numbered, one per line
-    greasons = [str(t[c]).strip() for c in (f"Grade reason {i}" for i in range(1, 6)) if str(t.get(c) or "").strip()]
+    # Grade notes: the note (yours, or a worked-out reason a skill puts there), then Grade reason 1-7, numbered, one per line
+    greasons = [str(t[c]).strip() for c in (f"Grade reason {i}" for i in range(1, 8)) if str(t.get(c) or "").strip()]
     gl = ([str(t["Grade notes"]).strip()] if str(t.get("Grade notes") or "").strip() else []) + [f"{k}. {x}" for k, x in enumerate(greasons, 1)]
     notes[2] = ("Grade notes", "\n".join(gl) or "–")
     if notes[3][1] == "–": notes.pop(3)  # General notes only when there is one

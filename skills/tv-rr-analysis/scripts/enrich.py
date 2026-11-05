@@ -229,7 +229,7 @@ def enrich(path):
             if c == "VWAP in the way": cell.fill = {"Yes": bad}.get(out[c], PatternFill())
             if c == "VWAP behind": cell.fill = {"Yes": good}.get(out[c], PatternFill())
             if c == "VWAP dist" and out[c] is not None and out[c] < 0: cell.fill = bad
-        # Auto confluence first, so a plugin working from Confluence 1-3 (e.g. its grading notes) sees this run's levels
+        # Auto confluence first, so a plugin working from Confluence 1-4 (e.g. its grading notes) sees this run's levels
         if "Auto confluence" in col and v.get("Symbol") not in auto_cache: auto_cache[v.get("Symbol")] = journal.auto_settings(wb, v.get("Symbol"))
         auto = auto_cache.get(v.get("Symbol")) if "Auto confluence" in col else None
         if auto and t0 and v.get("Symbol"):

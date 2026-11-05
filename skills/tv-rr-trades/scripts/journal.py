@@ -18,12 +18,12 @@ Columns:
                       because something outweighed them (say what in Filter notes)
   Filter 1-3          dropdown from Lists!A
   Filter notes        free text
-  Confluence 1-3      dropdown from Lists!C; auto levels are added to empty slots
+  Confluence 1-4      dropdown from Lists!C; auto levels are added to empty slots
   Auto confluence     what the script found (name and distance); a level the user deleted from the slots is not re-added
   Grade               A+ / A / B / C / D / F, the user's call
   Rule grade          formula: C = 2+ "-" grade reasons; B = one "-";
                       A+ = no "-" and 2+ pluses ("+" grade reasons and confluences); else A
-  Grade reason 1-5    dropdown from Lists!B; items start with "+" or "-"
+  Grade reason 1-7    dropdown from Lists!B; items start with "+" or "-"
   Grade notes, General notes   free text
 Safeguard (live in Excel, nothing is changed for the user): Decision turns orange when it doesn't add up: Filtered with
 no filter reason, Missed with one, or Taken with filter reasons and no Filter notes saying why.
@@ -34,8 +34,8 @@ from pathlib import Path
 DECISIONS = ["Filtered", "Missed", "Taken"]
 GRADES = ["A+", "A", "B", "C", "D", "F"]
 FILTERS = ["Filter 1", "Filter 2", "Filter 3"]
-CONFS = ["Confluence 1", "Confluence 2", "Confluence 3"]
-REASONS = [f"Grade reason {i}" for i in range(1, 6)]  # up to 5 per trade
+CONFS = [f"Confluence {i}" for i in range(1, 5)]  # up to 4 per trade
+REASONS = [f"Grade reason {i}" for i in range(1, 8)]  # up to 7 per trade
 LIST_ROWS = 1000  # rows of the Lists sheet the dropdowns read (OFFSET … COUNTA to row 1000) and that are text-formatted
 COLS = (["Decision"] + FILTERS + ["Filter notes"] + CONFS + ["Auto confluence", "Grade", "Rule grade"] + REASONS
         + ["Grade notes", "General notes"])
@@ -228,7 +228,7 @@ def style(ws, cols, n_rows):
 
 
 def auto_confluence(v, levels, max_dist, unit="pts", size=1.0, drop=()):
-    """levels: {name: price}. Returns (Auto confluence text, updated Confluence 1-3) for one trade row `v`.
+    """levels: {name: price}. Returns (Auto confluence text, updated Confluence 1-4) for one trade row `v`.
     A level counts when it is within max_dist (price units) of the entry, at or behind it (the stop side); a level
     given as (price, "near") is an area and counts within max_dist on either side (shown negative when it is past the
     entry, on the target side). A level
