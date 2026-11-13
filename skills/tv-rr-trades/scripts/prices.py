@@ -453,9 +453,14 @@ def indicators_at(sym, t, prefer=None):
 
 
 def bars_for(sym, t0=None):
-    """(bars, "1m" | "5m" | …): the finest bars that cover the trade's entry time."""
+    """(bars, "1m" | "5m" | …): the finest bars that cover the trade's entry time. A size whose range spans t0 but
+    holds no bar in the 15 minutes up to it (a hole: 1m bars fetched for a later day, none for this one) is skipped,
+    so the trade falls back to the next size."""
     for m, a, z in ranges(sym):
-        if t0 is None or a <= t0 <= z: return load(sym, m), label(m)
+        if t0 is None: return load(sym, m), label(m)
+        if a <= t0 <= z and db().execute("select 1 from bars where sid=? and tf=? and t between ? and ? limit 1",
+                                         (sid(sym), m, t0 - 15 * 60, t0)).fetchone():
+            return load(sym, m), label(m)
     return None, None
 
 
