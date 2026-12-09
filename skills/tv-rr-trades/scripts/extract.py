@@ -240,6 +240,11 @@ def check_with_prices(r):
         r.update({"Status": "No price data yet", "Outcome": tv or "Not closed", "Note": "price data ends before the entry — add newer exports (prices.py ingest) and rerun"})
         return r
     status, out, fb, xb, px, inferred = simulate(bars, t0, long_, e, sl, tp)
+    if status == "Open":  # the finest bars may stop partway (a hole) — carry on with coarser ones from there
+        b2, tf2 = bars_for(r["Symbol"], t0, splice=True)
+        if tf2 != tf:
+            bars, tf = b2, tf2; r["Checked on"] = tf; last = local(bars[-1]["t"]); r["Checked to"] = last
+            status, out, fb, xb, px, inferred = simulate(bars, t0, long_, e, sl, tp)
     for k in ("Fill time", "Exit time", "Exit price", "Result pts", "Result R"): r[k] = None
     notes = []
     if tf == "1m":
@@ -508,7 +513,15 @@ def save(path, rows):
     for c, choices in config.extras_for(path)["dropdowns"].items():
         if c not in COLS: continue
         L = get_column_letter(COLS.index(c) + 1)
-        x = DataValidation(type="list", formula1='"' + ",".join(map(str, choices)) + '"', allow_blank=True, showErrorMessage=False)
+        inline = '"' + ",".join(map(str, choices)) + '"'
+        if len(inline) > 255 or any("," in str(v) for v in choices):  # Excel caps an inline list at 255 chars and splits on commas
+            dd = wb["Dropdowns"] if "Dropdowns" in wb.sheetnames else wb.create_sheet("Dropdowns")
+            dd.sheet_state = "hidden"; k = list(config.extras_for(path)["dropdowns"]).index(c) + 1; K = get_column_letter(k)
+            for i in range(1, dd.max_row + 2): dd.cell(i, k).value = None
+            dd.cell(1, k).value = c
+            for i, v in enumerate(choices, 2): dd.cell(i, k).value = v
+            inline = f"Dropdowns!${K}$2:${K}${len(choices) + 1}"
+        x = DataValidation(type="list", formula1=inline, allow_blank=True, showErrorMessage=False)
         ws.add_data_validation(x); x.add(f"{L}2:{L}{max(len(rows) + 1, 2)}"); ws.column_dimensions[L].width = 9
         if all(isinstance(v, int) for v in choices):  # a number typed into an unformatted cell can come out as a date
             for i in range(2, len(rows) + 2): ws[f"{L}{i}"].number_format = "0"
@@ -536,7 +549,7 @@ def keep_sheets(path):
     except Exception: return []
     return [(ws.title, [list(r) for r in ws.iter_rows(values_only=True)],
              {k: d.width for k, d in ws.column_dimensions.items() if d.width}, ws.freeze_panes)
-            for ws in wb.worksheets if ws.title not in MADE_HERE]
+            for ws in wb.worksheets if ws.title not in MADE_HERE and not ws.title.startswith("Dropdowns")]  # Dropdowns: rebuilt by save()
 
 
 def restore_sheets(wb, kept):

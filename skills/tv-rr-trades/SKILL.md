@@ -69,7 +69,13 @@ When the `tv-rr-analysis` skill is installed, its what-if columns and Breakdown 
 The reverse of logging: logged trades go back on the clipboard as Long/Short Position drawings the user pastes into a
 TradingView chart with ⌘V. Use when the user asks to put trades back on a chart, redraw them, or see them in TradingView.
 
-`uv run -q --with openpyxl --with pyobjc-framework-Cocoa python scripts/to_tradingview.py <selectors> [--workbook PATH] [--label TEXT] [--mark COLUMN …] [--dry-run]`
+`uv run -q --with openpyxl --with pyobjc-framework-Cocoa python scripts/to_tradingview.py <selectors> [--workbook PATH] [--label TEXT] [--mark COLUMN …] [--refs] [--no-folders] [--dry-run]`
+
+**Folders (default):** each trade's drawings (position, `--mark` text, `--refs` drawings) paste into their own
+object-tree folder ("<date time> <direction> <outcome> <R> <decision>"), all inside one folder named after the label
+(e.g. "9 Ema Retest"). A drawing stored on several trades is copied into each of their folders
+(the user hides everything, then shows single trades). `--no-folders` pastes them loose (shared drawings once). Other exporters reuse `folders()` / `clip_html()`
+(de30 `filtered_to_tv.py` does: one "<label> Filtered" folder).
 
 - **Selectors** (at least one, they combine): `--id ID …` (the Drawing id column), `--date 2026-07-01` or
   `--date 2026-07-01..2026-07-31` (entry date as shown in the log), `--direction long|short`, `--outcome TP|Stop|…`,

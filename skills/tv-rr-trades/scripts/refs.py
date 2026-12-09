@@ -47,12 +47,14 @@ def load(path):
     return out
 
 
-def clip_sources(path, trade_ids):
+def clip_sources(path, trade_ids, by_trade=False):
     """The drawings stored for these trades, ready to paste with them: each as a TradingView clipboard drawing with a new
-    id; one stored on several of the trades is pasted once."""
+    id; one stored on several of the trades is pasted once. by_trade=True returns {trade id: its drawings} instead, a
+    shared one copied into each of its trades (so each trade's folder can be shown on its own)."""
     import random, string, uuid
-    stored = load(path); seen = set(); out = []
+    stored = load(path); seen = set(); out = []; per = {}
     for k in trade_ids:
+        if by_trade: out = per.setdefault(k, []); seen = set()
         for s in stored.get(str(k), []):
             key = json.dumps({x: v for x, v in s.items() if x not in ("id", "zorder", "linkKey")}, sort_keys=True)
             if key in seen: continue
@@ -61,7 +63,7 @@ def clip_sources(path, trade_ids):
             src["id"] = "".join(random.choices(string.ascii_letters + string.digits, k=6))
             out.append({"type": "drawing", "geometry": [{"x": 0.5, "y": 0.5} for _ in src.get("points") or [0]],
                         "source": src, "modelId": str(uuid.uuid4())})
-    return out
+    return per if by_trade else out
 
 
 def local(t): return dt.datetime.fromtimestamp(t, config.tz()).replace(tzinfo=None)
@@ -80,7 +82,7 @@ def match(p, rows):
     return hits[0] if len(hits) == 1 else None
 
 
-def name(r): return f'{r.get("Symbol")} {r["Direction"]} {(r.get("Fill time") or r.get("Entry time")):%-d %b %y %H:%M}'
+def name(r): return f'{r.get("Symbol")} {r["Direction"]} {(r.get("Fill time") or r.get("Entry candle") or r.get("Entry time")):%-d %b %y %H:%M}'
 
 
 def main(default_workbook=None):
@@ -152,6 +154,31 @@ def _rgba(c, default=(0.13, 0.13, 0.13, 1.0)):
 DASH = {0: "-", 1: (0, (1, 2)), 2: (0, (4, 3)), 3: (0, (6, 4))}
 
 
+def _line_text(ax, st, a, b, lo, hi):
+    """A line's text as TradingView shows it: along the line (turned to its angle), at its left end, middle or right
+    end (horzLabelsAlign), above, on or below it (vertLabelsAlign), in the text colour and size."""
+    txt = (st.get("text") or "").strip()
+    if not txt or st.get("showLabel") is False: return
+    (xa, ya), (xb, yb) = sorted([a, b])
+    h = st.get("horzLabelsAlign", "center")
+    if h == "left": xt, ha = max(xa, lo), "left"
+    elif h == "right": xt, ha = min(xb, hi), "right"
+    else: xt, ha = (max(xa, lo) + min(xb, hi)) / 2, "center"
+    yt = ya + (yb - ya) * ((xt - xa) / (xb - xa) if xb != xa else 0)
+    # TradingView names the side of the text that sits on the line: "bottom" (its default) puts the text above the
+    # line, "top" below it, "middle" across it
+    v = st.get("vertLabelsAlign", "bottom")
+    va = {"bottom": "bottom", "top": "top"}.get(v, "center")
+    dx = {"left": 4, "right": -4}.get(ha, 0); dy = {"bottom": 3, "top": -3}.get(va, 0)
+    from matplotlib.transforms import offset_copy  # a few points off the line, turned with the data (so with the line)
+    ax.text(xt, yt, txt, transform=offset_copy(ax.transData, fig=ax.figure, x=dx, y=dy, units="points"), fontsize=max(8, st.get("fontsize", 14) * 0.72), color=_rgba(st.get("textcolor") or st.get("linecolor")),
+            fontweight="bold" if st.get("bold") else "normal", fontstyle="italic" if st.get("italic") else "normal",
+            ha=ha, va=va, rotation=__import__("math").degrees(__import__("math").atan2(yb - ya, xb - xa)),
+            rotation_mode="anchor", transform_rotates_text=True, zorder=12, clip_on=True,
+            # across the line ("middle"): TradingView breaks the line behind the text
+            bbox=dict(boxstyle="square,pad=0.15", fc=ax.get_facecolor(), ec="none") if va == "center" else None)
+
+
 def draw(ax, ts, first, n, refs, ymin, ymax, sec, right=0.0):
     """Draw a trade's stored drawings on a chart whose candle k (x = k) is bar first + k of the bar times ts (epoch
     seconds, each bar sec long), n candles shown. Placed by their candle times and clipped to the candles shown (plus
@@ -172,7 +199,7 @@ def draw(ax, ts, first, n, refs, ymin, ymax, sec, right=0.0):
         st, pts, kind = s.get("state", {}), s.get("points") or [], s.get("type", "")
         if not pts or st.get("visible") is False: continue
         xs = [x(p["time_t"]) for p in pts]; ys = [p["price"] for p in pts]
-        lw = max(1.2, st.get("linewidth", 1) * 1.3)
+        lw = max(0.8, st.get("linewidth", 1) * 0.6)  # TradingView px → pt on the 26-inch chart (width 3 → 1.8 pt)
         if kind == "LineToolRectangle" and len(pts) > 1:
             x0, x1 = (lo if st.get("extendLeft") else min(xs)), (hi if st.get("extendRight") else max(xs))
             if x1 <= x0: continue
@@ -192,6 +219,14 @@ def draw(ax, ts, first, n, refs, ymin, ymax, sec, right=0.0):
             if st.get("extendLeft") or kind == "LineToolExtended": ya, xa = ya - slope * (xa - lo), lo
             ax.plot([xa, xb], [ya, yb], color=_rgba(st.get("linecolor")), lw=lw, ls=DASH.get(st.get("linestyle", 0), "-"),
                     zorder=6, solid_capstyle="butt")
+            _line_text(ax, st, (xs[0], ys[0]), (xs[1], ys[1]), lo, hi)
+            for end, (pe, pf), extended in (("rightEnd", (1, 0), st.get("extendRight") or kind != "LineToolTrendLine"),
+                                            ("leftEnd", (0, 1), st.get("extendLeft") or kind == "LineToolExtended")):
+                if st.get(end) == 1 and not extended and lo <= xs[pe] <= hi:  # 1 = arrow head at that end
+                    bx, by = xs[pe] - (xs[pe] - xs[pf]) * 1e-3, ys[pe] - (ys[pe] - ys[pf]) * 1e-3
+                    ax.annotate("", (xs[pe], ys[pe]), xytext=(bx, by), zorder=6,
+                                arrowprops=dict(arrowstyle="-|>,head_length=0.9,head_width=0.35", color=_rgba(st.get("linecolor")),
+                                                lw=0.6, shrinkA=0, shrinkB=0, mutation_scale=4 + 2 * lw))
         elif kind == "LineToolFibRetracement" and len(pts) > 1:
             (xa, xb), (pa, pb) = xs[:2], ys[:2]
             x0, x1 = (lo if st.get("extendLinesLeft") else min(xa, xb)), (hi if st.get("extendLines") else max(xa, xb))
@@ -212,9 +247,22 @@ def draw(ax, ts, first, n, refs, ymin, ymax, sec, right=0.0):
                 txt = " ".join(filter(None, [f"{coeff:g}" if st.get("showCoeffs", True) else "",
                                              f"({y:,.1f})" if st.get("showPrices") else ""]))
                 if txt: ax.text(tx, y, txt, fontsize=9, color=c, ha=ha, va=va, zorder=12)
+        elif kind == "LineToolCallout" and len(pts) > 1 and st.get("text"):  # points: [what it points at, the box]
+            (xa, xb), (ya, yb) = xs[:2], ys[:2]
+            yb = min(max(yb, ymin), ymax)
+            ha = "right" if xb >= hi - 1 else "left"
+            ax.plot([xa, xb], [ya, yb], color=_rgba(st.get("bordercolor"), (0.39, 0.39, 0.39, 1)), lw=0.8, zorder=11)
+            txt = st["text"].strip()
+            for emoji, mark in (("✅", "✓"), ("✔️", "✓"), ("✔", "✓"), ("☑️", "✓"), ("❌", "✗"), ("✖️", "✗"), ("✖", "✗"), ("⛔", "✗")):
+                txt = txt.replace(emoji, mark)  # the chart font has no colour emoji
+            ax.text(xb, yb, txt, fontsize=10, color=(0.15, 0.15, 0.15, 1), multialignment="left",
+                    ha=ha, va="top" if yb >= (ymin + ymax) / 2 else "bottom", zorder=13, linespacing=1.4,
+                    bbox=dict(boxstyle="round,pad=0.4", fc=_rgba(st.get("backgroundColor"), (1, 1, 1, 1)),
+                              ec=_rgba(st.get("bordercolor"), (0.39, 0.39, 0.39, 1)), lw=0.8))
         elif kind in ("LineToolHorzLine", "LineToolHorzRay"):
             x0 = lo if kind == "LineToolHorzLine" else xs[0]
             ax.plot([x0, hi], [ys[0], ys[0]], color=_rgba(st.get("linecolor")), lw=lw, ls=DASH.get(st.get("linestyle", 0), "-"), zorder=6)
+            _line_text(ax, st, (x0, ys[0]), (hi, ys[0]), lo, hi)
 
 
 if __name__ == "__main__":
