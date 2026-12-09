@@ -58,6 +58,8 @@ uv run -q --with openpyxl --with matplotlib python scripts/gallery.py [--file WO
 Two charts per closed trade, both with the risk/reward tool drawn on:
 - **at entry:** only what was visible at the fill. With 1m data, the entry candle is rebuilt up to the fill minute;
 - **follow-through:** to the exit, plus a little after.
+Drawings stored with a trade on the workbook's **Chart Refs** sheet (tv-rr-trades `refs.py`: boxes, trendlines, fibs,
+horizontal lines) are drawn on both charts.
 
 It also writes the gallery in the formats set by `gallery.format` (or `--format`):
 - **`html`:** one page that opens in any browser. A sidebar lists every trade (date, time, win or loss, direction, plus the symbol in a mixed log), with All / Wins / Losses filters. Clicking a trade scrolls to it, the sidebar highlights the trade in view as you scroll, and charts open full size when clicked. Recommend it to anyone who doesn't use Obsidian.
@@ -73,7 +75,7 @@ It also writes the gallery in the formats set by `gallery.format` (or `--format`
 
 The **Filter, Grade and General notes** go on their own line below. The HTML page keeps a fixed bar at the top with three blocks:
 - **All trades:** rows for All, Long and Short: trades, won, lost, win %, net R, average MAE and MFE. They replace the summary table that used to sit under the title in the HTML page.
-- **Filters:** toggle buttons for **Outcome**, **Decision** and **Grade**. Several in one group show trades matching any of them (OR), the groups combine (AND), and **Clear** resets. An **Images** choice (Entry only / Exit only / Both, default Both) shows the at-entry charts, the follow-through charts or both.
+- **Filters:** toggle buttons for **Month** (one per month in the log), **Outcome**, **Decision** and **Grade**, and **Dates** From / To boxes (either may be blank). Dates go by the trade's time as shown in the sidebar (the fill, else the entry). Several in one group show trades matching any of them (OR), the groups combine (AND), and **Clear** resets. An **Images** choice (Entry only / Exit only / Both, default Both) shows the at-entry charts, the follow-through charts or both.
 - **Filtered:** the same rows for the trades shown, updated with every click.
 
 Break-even trades (Outcome **BE**) are charted with a grey break-even marker at the entry, carry a grey bar and "⚪ BE", get a BE button in the Outcome filter and a BE column in the stats; they count as trades but not wins, as in the Breakdown sheet. Every page lists the trades newest first. Clicking a chart in the HTML page opens it in a viewer over the page (no new tab), at about 95% of the window with a dark see-through border, the chart framed with rounded corners and the sidebar's green (win) or red (loss) bar down its left edge. ← / → (keys or the side buttons) step through the charts the page is showing, so the filters and the Images choice carry over, and a caption gives the position, trade and chart. Each step also highlights that trade in the sidebar and scrolls the page behind to it, so closing (the red cross, a click on the dark border, a double-click or Escape) leaves you at the last trade viewed.

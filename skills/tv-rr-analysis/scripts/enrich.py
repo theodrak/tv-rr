@@ -40,7 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config, indicators, journal, prices  # noqa: E402
 from extract import HEADERS, UTC, bars_for, candle_path, legacy_name  # noqa: E402
 
-TARGETS = [0.5, 0.75, 1, 1.5, 2, 2.5]
+TARGETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5]
 BE_AT = 0.55
 ATR_COLS = ["ATR 5m", "ATR 15m", "ATR 4h", "ATR D"]
 ATR_RR = [(1, 1), (1, 1.5), (1, 2), (1.5, 1.5)]
@@ -54,6 +54,12 @@ TARGET_COLS = [f"TP {t:g}R" for t in TARGETS]
 NEW_COLS = ["1/2 stop"] + TARGET_COLS + ["MAE pts", "MFE pts", "BE at 55%", "1.5R BE at 55%", "1.5R BE at 1R"] + ATR_COLS + ATR_RR_COLS + VWAP_COLS
 # Earlier versions named the targets in points; their columns are removed so the sheet doesn't carry both
 OBSOLETE = ["10pt", "15pt", "20pt", "30pt", "40pt", "50pt", "30pt BE at 55%", "30pt BE at 20pt"]
+
+
+def put(ws, r, c, value):
+    """Write a cell, clearing it when value is None (openpyxl's ws.cell(r, c, None) leaves the old value)."""
+    cell = ws.cell(r, c); cell.value = value
+    return cell
 
 
 def walk(bars, t0, long_, e, sl, tp, be_at=None):
@@ -138,7 +144,8 @@ def vwap_direction(recent, sign):
 
 def plugins(path):
     """The workbook's plugins (config workbooks › plugins): modules with COLUMNS and compute(row, t0) → {column: value},
-    for columns that belong to one strategy rather than to every trade log."""
+    for columns that belong to one strategy rather than to every trade log. An optional FILLS = {column: {value: hex
+    colour}} shades those values; a column's entry can instead be a function of the value returning a hex colour or None."""
     import importlib.util
     out = []
     for p in config.extras_for(path)["plugins"]:
@@ -222,10 +229,7 @@ def enrich(path):
             if c == "VWAP in the way": cell.fill = {"Yes": bad}.get(out[c], PatternFill())
             if c == "VWAP behind": cell.fill = {"Yes": good}.get(out[c], PatternFill())
             if c == "VWAP dist" and out[c] is not None and out[c] < 0: cell.fill = bad
-        for m in plug:
-            got = m.compute(v, t0) if t0 and v.get("Symbol") else {}
-            for c in m.COLUMNS:
-                ws.cell(i, col[c], got.get(c)).alignment = Alignment(horizontal="center"); out[c] = got.get(c)
+        # Auto confluence first, so a plugin working from Confluence 1-4 (e.g. its grading notes) sees this run's levels
         if "Auto confluence" in col and v.get("Symbol") not in auto_cache: auto_cache[v.get("Symbol")] = journal.auto_settings(wb, v.get("Symbol"))
         auto = auto_cache.get(v.get("Symbol")) if "Auto confluence" in col else None
         if auto and t0 and v.get("Symbol"):
@@ -244,14 +248,31 @@ def enrich(path):
                 elif kind == "prior va":
                     pva = indicators.prior_value_area(v["Symbol"], t0)
                     levels[name] = dict(zip(("POC", "VAH", "VAL"), pva)).get(n) if pva else None
-            text, slots = journal.auto_confluence(v, levels, dist, unit, size)
-            ws.cell(i, col["Auto confluence"], text)
-            for c, x in zip(journal.CONFS, slots): ws.cell(i, col[c], x); v[c] = x
+            for m in plug:  # a plugin's own levels: confluence_levels(row, t0) -> {name: price or (price, "near")}
+                if hasattr(m, "confluence_levels"): levels.update(m.confluence_levels(v, t0) or {})
+            drop = set()  # a plugin's levels that don't count on this trade: confluence_skip(row, t0) -> {name, ...}
+            for m in plug:
+                if hasattr(m, "confluence_skip"): drop |= set(m.confluence_skip(v, t0) or ())
+            for n in drop: levels.pop(n, None)
+            text, slots = journal.auto_confluence(v, levels, dist, unit, size, drop)
+            put(ws, i, col["Auto confluence"], text)
+            for c, x in zip(journal.CONFS, slots): put(ws, i, col[c], x); v[c] = x
             v["Auto confluence"] = text
+        for m in plug:
+            got = m.compute(v, t0) if t0 and v.get("Symbol") else {}
+            shade = getattr(m, "FILLS", {})  # {column: {value: hex colour}}: a plugin's own highlights
+            for c in m.COLUMNS:
+                # a column the plugin returned is written as returned (None clears it); one it left out is untouched
+                cell = put(ws, i, col[c], got[c]) if c in got else ws.cell(i, col[c]); cell.alignment = Alignment(horizontal="center")
+                out[c] = got.get(c) if c in got else cell.value
+                sh = shade.get(c) or {}
+                hx = sh(got.get(c)) if callable(sh) else sh.get(got.get(c))
+                cell.fill = PatternFill("solid", fgColor=hx) if hx else PatternFill()
         records.append((v, out))
     for c in NEW_COLS + plug_cols: ws.column_dimensions[get_column_letter(col[c])].width = 10
     ws.auto_filter.ref = ws.dimensions  # extract.py set it before these columns existed
     breakdown(wb, records)
+    import styles; styles.apply(ws, path)  # the user's own widths / alignment (tv-rr-trades styles.py)
     shown(); wb.save(path)
     try: add_chart_links(path)
     except PermissionError: pass

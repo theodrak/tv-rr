@@ -69,15 +69,29 @@ When the `tv-rr-analysis` skill is installed, its what-if columns and Breakdown 
 The reverse of logging: logged trades go back on the clipboard as Long/Short Position drawings the user pastes into a
 TradingView chart with ⌘V. Use when the user asks to put trades back on a chart, redraw them, or see them in TradingView.
 
-`uv run -q --with openpyxl --with pyobjc-framework-Cocoa python scripts/to_tradingview.py <selectors> [--workbook PATH] [--label TEXT] [--dry-run]`
+`uv run -q --with openpyxl --with pyobjc-framework-Cocoa python scripts/to_tradingview.py <selectors> [--workbook PATH] [--label TEXT] [--mark COLUMN …] [--refs] [--no-folders] [--dry-run]`
+
+**Folders (default):** each trade's drawings (position, `--mark` text, `--refs` drawings) paste into their own
+object-tree folder ("<date time> <direction> <outcome> <R> <decision>"), all inside one folder named after the label
+(e.g. "9 Ema Retest"). A drawing stored on several trades is copied into each of their folders
+(the user hides everything, then shows single trades). `--no-folders` pastes them loose (shared drawings once). Other exporters reuse `folders()` / `clip_html()`
+(de30 `filtered_to_tv.py` does: one "<label> Filtered" folder).
 
 - **Selectors** (at least one, they combine): `--id ID …` (the Drawing id column), `--date 2026-07-01` or
   `--date 2026-07-01..2026-07-31` (entry date as shown in the log), `--direction long|short`, `--outcome TP|Stop|…`,
   `--last N` (the N most recent after the other filters).
+- **Marks:** `--mark COLUMN …` adds a text drawing per trade with that column's value, the first of the columns given
+  that has one (9 EMA retest: `--mark "Touch #" "Touch # (auto)"` for the touch number, your own count first). It sits on
+  the bar before the entry candle, `--mark-gap` pts (default 5) below a long's stop, or above a short's (plus
+  `--mark-height`, default 12, since TradingView anchors text at its top). Style from `scripts/text_template.json`.
+  Copied back out (with or without the positions), `extract.py` writes each mark's text into its trade's column: the
+  trade from the date and time in the mark's name, the first column starting with its word ("Touch" → "Touch #"). So
+  the user can renumber the touches on the chart and copy them back. A mark still showing the value it was drawn with
+  (including the auto count standing in for an empty column) changes nothing; changes are listed in the run's output.
 - **Box width:** at least 40 minutes (`--min-minutes`), so a 5-minute trade is still easy to spot; the close point
   stays at the real exit.
 - **Workbook:** the config default unless `--workbook` names another (e.g. the replay or forward-testing log).
-- **Each drawing is named** `<label> <entry date time> <direction> <outcome> <result R>`; the label defaults to the
+- **Each drawing is named** `<label> <entry date time> <direction> <outcome> <result R> <decision>` (the journal's Taken / Filtered / Missed, when the log has it); the label defaults to the
   workbook's name without "Back/Forward/Replay Testing". `--label "9EMA"` overrides it, `--label ""` drops it.
 - **TradingView gives pasted drawings new ids**, so each drawing's name ends "· id <the row's id>". When it is copied
   back out and logged, `extract.py` finds the row from that id (or, for names without one, from the date and time — fill or entry — and
@@ -89,6 +103,28 @@ TradingView chart with ⌘V. Use when the user asks to put trades back on a char
 
 Tell the user how many drawings are on the clipboard, list their names, and say to click a chart of that symbol and
 press ⌘V; they appear at their own dates, so they may need to scroll to them.
+
+## Reference drawings (`refs.py`, Chart Refs sheet)
+
+`uv run -q --with openpyxl python scripts/refs.py [--workbook PATH] [--dry-run] [--clear]`
+
+The user copies one or more trades' Long/Short Positions **together with** drawings that go with them (a box, trendline,
+fib retracement, horizontal line or ray). Each position is matched to its row by the "id X" in its name, else its own
+drawing id, else symbol + direction + fill/entry time (NO UNIQUE MATCH → stop and say so). **Every** other drawing on
+the clipboard is stored on **every** trade copied with it (the same elements usually apply to a few trades), on the
+**Chart Refs** sheet: trade id, trade, kind, both points in local time, and the drawing's JSON. Re-copying a trade
+replaces its drawings (`--add` adds to them instead); `--clear` removes them. Check the workbook isn't open in Excel first, run `--dry-run` and show
+what goes on which trade, then run it for real. The rebuild keeps the sheet (it keeps any sheet it doesn't make
+itself), and the gallery draws the drawings on the trade's charts in their TradingView colours, line styles and label
+positions. `to_tradingview.py … --refs` puts the stored drawings on the clipboard with their trades (each
+drawing once, under the positions).
+
+## Column order (per workbook)
+
+A workbook's entry in `~/.tv-rr/config.json` › workbooks can set `"order"`: the Trades sheet's headers in the order
+wanted (columns it doesn't name follow, as they were) and `"freeze"`: how many columns stay in view on the left
+(default 6). The rebuild lays the sheet out that way every time; moving columns by hand in Excel doesn't stick. Keep
+Filter 1–3, Confluence 1–3 and Grade reason 1–5 each together (the Rule grade formula reads them as ranges).
 
 ## TV chart column
 
@@ -133,7 +169,7 @@ within 10 pts.
 **A strategy's own columns** go in the config, not in these scripts: `workbooks` › a fragment of the workbook's file
 name (e.g. `"9 Ema Retest"`, covering its back, forward and replay logs) › `columns` (the user's own, kept on every
 rebuild like the journal's), `dropdowns` (`{column: [choices]}`) and `plugins` (Python files with `COLUMNS` and
-`compute(row, t0) → {column: value}`, filled in by tv-rr-analysis after every save) and `after` (the column they follow, e.g. `"Decision"`; list a plugin column in `columns` to place it there too), and `differs` (`{your column: another}`: yours turns yellow when filled in and different, e.g. your call vs a worked-out one). The strategy's skill owns the plugin.
+`compute(row, t0) → {column: value}`, filled in by tv-rr-analysis after every save) and `after` (the column they follow, e.g. `"Decision"`; list a plugin column in `columns` to place it there too), and `differs` (`{your column: another}`: yours turns yellow when filled in and different, e.g. your call vs a worked-out one). `place` (`{column: the column it goes after}`) moves single columns out of the `after` group, e.g. a notes column next to Grade notes. The strategy's skill owns the plugin.
 
 ## Price data
 

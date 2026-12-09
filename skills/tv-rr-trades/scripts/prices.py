@@ -452,11 +452,36 @@ def indicators_at(sym, t, prefer=None):
                                 f"where i.series in ({marks}) and i.t = ?", (*ids, row[0])).fetchall())
 
 
-def bars_for(sym, t0=None):
-    """(bars, "1m" | "5m" | …): the finest bars that cover the trade's entry time."""
-    for m, a, z in ranges(sym):
-        if t0 is None or a <= t0 <= z: return load(sym, m), label(m)
+def bars_for(sym, t0=None, splice=False):
+    """(bars, "1m" | "5m" | …): the finest bars that cover the trade's entry time. A size whose range spans t0 but
+    holds no bar in the 15 minutes up to it (a hole: 1m bars fetched for a later day, none for this one) is skipped,
+    so the trade falls back to the next size."""
+    sizes = ranges(sym)
+    for i, (m, a, z) in enumerate(sizes):
+        if t0 is None: return load(sym, m), label(m)
+        if a <= t0 <= z and db().execute("select 1 from bars where sid=? and tf=? and t between ? and ? limit 1",
+                                         (sid(sym), m, t0 - 15 * 60, t0)).fetchone():
+            return _splice(sym, load(sym, m), m, t0, sizes[i + 1:]) if splice else (load(sym, m), label(m))
     return None, None
+
+
+def _splice(sym, bars, m, t0, coarser):
+    """The finest bars can stop partway through a trade and pick up days later (4 Dec 2026: 1m bars fetched for
+    10:20-10:29 only, the next ones on Monday), which reads as a trade nothing touched. At the first hole after the
+    entry that a coarser size has bars in, carry on with that size's bars. Only asked for (splice=True) when the finest
+    bars alone leave the trade open: their normal overnight holes would otherwise switch most trades to 30m bars."""
+    ts = [b["t"] for b in bars]
+    k = bisect.bisect_left(ts, t0)
+    for j in range(k, len(bars) - 1):
+        if ts[j + 1] - ts[j] <= 30 * 60: continue
+        start, end = ts[j] + m * 60, ts[j + 1]
+        for m2, a2, z2 in coarser:
+            if not (a2 < end and z2 >= start): continue
+            more = [b for b in load(sym, m2) or [] if b["t"] >= start]
+            if more and more[0]["t"] < end:
+                return bars[:j + 1] + more, f"{label(m)} then {label(m2)}"
+        break  # a hole every size has (a weekend): the finest bars carry on
+    return bars, label(m)
 
 
 def at_or_before(bars, t):

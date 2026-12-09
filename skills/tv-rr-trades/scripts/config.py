@@ -107,13 +107,18 @@ def gallery_for(wb):
 
 def extras_for(wb):
     """A strategy's own columns for a workbook, from every workbooks entry whose key appears in its file name
-    (case-insensitive): {"columns": [...], "dropdowns": {...}, "plugins": [...], "after": column or None}."""
-    out = {"columns": [], "dropdowns": {}, "plugins": [], "after": None, "differs": {}}
+    (case-insensitive): {"columns": [...], "dropdowns": {...}, "plugins": [...], "after": column or None,
+    "place": {column: the column it goes after}, "order": [headers…], "freeze": n} — place moves single columns away
+    from the "after" group; order, when given, sets the whole Trades sheet's column order (headers as shown; columns it
+    doesn't name keep their order after it), and freeze how many columns stay in view on the left."""
+    out = {"columns": [], "dropdowns": {}, "plugins": [], "after": None, "differs": {}, "place": {}, "order": [], "freeze": None}
     for frag, x in (cached().get("workbooks") or {}).items():
         if frag.lower() not in Path(wb).stem.lower(): continue
         out["columns"] += [c for c in x.get("columns", []) if c not in out["columns"]]
         out["dropdowns"].update(x.get("dropdowns", {})); out["differs"].update(x.get("differs", {})); out["plugins"] += x.get("plugins", [])
+        out["place"].update(x.get("place", {}))
         out["after"] = x.get("after") or out["after"]
+        out["order"] = x.get("order") or out["order"]; out["freeze"] = x.get("freeze") or out["freeze"]
     return out
 
 

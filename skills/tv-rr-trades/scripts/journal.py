@@ -18,12 +18,12 @@ Columns:
                       because something outweighed them (say what in Filter notes)
   Filter 1-3          dropdown from Lists!A
   Filter notes        free text
-  Confluence 1-3      dropdown from Lists!C; auto levels are added to empty slots
+  Confluence 1-4      dropdown from Lists!C; auto levels are added to empty slots
   Auto confluence     what the script found (name and distance); a level the user deleted from the slots is not re-added
   Grade               A+ / A / B / C / D / F, the user's call
   Rule grade          formula: C = 2+ "-" grade reasons; B = one "-";
                       A+ = no "-" and 2+ pluses ("+" grade reasons and confluences); else A
-  Grade reason 1-3    dropdown from Lists!B; items start with "+" or "-"
+  Grade reason 1-7    dropdown from Lists!B; items start with "+" or "-"
   Grade notes, General notes   free text
 Safeguard (live in Excel, nothing is changed for the user): Decision turns orange when it doesn't add up: Filtered with
 no filter reason, Missed with one, or Taken with filter reasons and no Filter notes saying why.
@@ -34,8 +34,9 @@ from pathlib import Path
 DECISIONS = ["Filtered", "Missed", "Taken"]
 GRADES = ["A+", "A", "B", "C", "D", "F"]
 FILTERS = ["Filter 1", "Filter 2", "Filter 3"]
-CONFS = ["Confluence 1", "Confluence 2", "Confluence 3"]
-REASONS = ["Grade reason 1", "Grade reason 2", "Grade reason 3"]
+CONFS = [f"Confluence {i}" for i in range(1, 5)]  # up to 4 per trade
+REASONS = [f"Grade reason {i}" for i in range(1, 8)]  # up to 7 per trade
+LIST_ROWS = 1000  # rows of the Lists sheet the dropdowns read (OFFSET … COUNTA to row 1000) and that are text-formatted
 COLS = (["Decision"] + FILTERS + ["Filter notes"] + CONFS + ["Auto confluence", "Grade", "Rule grade"] + REASONS
         + ["Grade notes", "General notes"])
 COMPUTED = ("Rule grade",)              # rewritten on every save
@@ -124,6 +125,10 @@ def write_lists(wb, saved=None, distance=None, unit="pts"):
     ws.freeze_panes = "A2"
     for row in ws.iter_rows():
         for c in row: c.alignment = Alignment(vertical="top")
+    # Text format down the three lists, so a reason typed in Excel as "- Weak momentum" stays text (Excel would
+    # otherwise read a leading + or - as the start of a formula)
+    for j in range(1, 4):
+        for i in range(2, LIST_ROWS + 1): ws.cell(i, j).number_format = "@"
 
     au = wb.create_sheet("Auto confluence")
     if "Auto confluence" in saved:
@@ -199,6 +204,8 @@ def style(ws, cols, n_rows):
                             promptTitle=title, prompt="Pick from the list; add choices on the Lists sheet.")
         ws.add_data_validation(dv)
         for c in targets: dv.add(rng(c))
+    for c in FILTERS + CONFS + REASONS:  # text cells: a picked or typed "+ …" / "- …" stays text, not a formula
+        for r in range(2, last + 1): ws[f"{L[c]}{r}"].number_format = "@"
     f = lambda cs: f"{L[cs[0]]}{{r}}:{L[cs[-1]]}{{r}}"
     filt, conf, rea = f(FILTERS), f(CONFS), f(REASONS)
     for r in range(2, n_rows + 2):
@@ -220,16 +227,30 @@ def style(ws, cols, n_rows):
     for c in COLS: ws.column_dimensions[L[c]].outline_level = 1  # one group: collapse it with the - above the sheet
 
 
-def auto_confluence(v, levels, max_dist, unit="pts", size=1.0):
-    """levels: {name: price}. Returns (Auto confluence text, updated Confluence 1-3) for one trade row `v`.
-    A level counts when it is within max_dist (price units) of the entry, at or behind it (the stop side). A level
+def auto_confluence(v, levels, max_dist, unit="pts", size=1.0, drop=()):
+    """levels: {name: price}. Returns (Auto confluence text, updated Confluence 1-4) for one trade row `v`.
+    A level counts when it is within max_dist (price units) of the entry, at or behind it (the stop side); a level
+    given as (price, "near") is an area and counts within max_dist on either side (shown negative when it is past the
+    entry, on the target side). A level
     found before (listed in the old Auto confluence) but no longer in the slots was removed by the user and is not
     re-added."""
     e, sign = v.get("Entry"), 1 if v.get("Direction") == "Long" else -1
     if e is None: return v.get("Auto confluence"), [v.get(c) for c in CONFS]
-    found = [(n, (e - p) * sign) for n, p in levels.items() if p is not None and 0 <= (e - p) * sign <= max_dist + 1e-9]
+    found = []
+    for n, p in levels.items():
+        near = isinstance(p, tuple)  # (price, "near"): an area, e.g. a volume POC, counts on either side of the entry
+        p = p[0] if near else p
+        if p is None: continue
+        d = (e - p) * sign
+        if (abs(d) if near else d) <= max_dist + 1e-9 and (near or d >= 0): found.append((n, d))
     before = {s.split(" (")[0].strip() for s in str(v.get("Auto confluence") or "").split(";") if s.strip()}
     slots = [v.get(c) for c in CONFS]
+    # drop: levels that don't count on this trade (a plugin's rule, e.g. no WEQ early in the week): taken out of the
+    # slots where the script had put them (listed in the old Auto confluence), the rest moving up; one you typed stays
+    gone = [x for x in slots if x in drop and x in before]
+    seen = set(); twice = [k for k, x in enumerate(slots) if x and (x in seen or seen.add(x))]  # a level twice: once
+    if gone or twice:
+        slots = [x for k, x in enumerate(slots) if x and x not in gone and k not in twice]; slots += [None] * (len(CONFS) - len(slots))
     for n, _ in found:
         if n in slots or n in before or None not in slots: continue
         slots[slots.index(None)] = n
